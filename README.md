@@ -21,7 +21,7 @@ and coding agents alike.
 
 ## Quick start
 
-Use Bun 1.4.5, pinned in `package.json`. The Workers run, build, and deploy
+Use Bun 1.5.0, pinned in `package.json`. The Workers run, build, and deploy
 with the [Cloudflare CLI](https://developers.cloudflare.com/cf/) (`cf`), which
 needs Node.js 22.23+, 24.22+, or 26.12+ (see [Cloudflare CLI](#cloudflare-cli)).
 The tests need Docker.
@@ -307,11 +307,11 @@ push and pull request to `main`.
 
 ## Working with agents
 
-[CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md) cover the commands, the
-package layout, where new code goes, and which skill to follow for Effect Atom
-and UI SDK work. Effect v4's web docs lag behind the code, so the effect-v4
-skill points agents at real source: the installed `node_modules/effect` is
-the exact version in use, and `repos/effect` is an older vendored snapshot.
+[AGENTS.md](AGENTS.md) covers the commands, the package layout, where new
+code goes, and which skill to follow for Effect Atom and UI SDK work. Effect
+v4's web docs lag behind the code, so the effect-v4 skill points agents at
+real source: the installed `node_modules/effect` is the exact version in use,
+and `repos/effect` is an older vendored snapshot.
 
 ## Tech stack
 
