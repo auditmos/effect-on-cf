@@ -1,73 +1,65 @@
 ---
 name: effect-v4
 description: >-
-  Use when writing, debugging, or reviewing Effect-TS v4 (4.0.0-beta) code in this
-  repo — resolving an Effect API, verifying a signature/error shape, or finding
-  idiomatic usage. v4 is a fast-moving beta whose web docs are outdated; this skill
-  points you at the vendored Effect source (repos/effect) so you read real
-  implementations instead of guessing or applying stale v3 patterns. Trigger on any
-  uncertainty about an `effect` import, module, type, or `effect/unstable/*` API.
+  Use when writing, debugging, or reviewing Effect v4 code in this repo: resolving
+  an Effect API, verifying a signature or error shape, or finding idiomatic usage.
+  Points at the source, declarations and examples of the installed version, so you
+  read real implementations instead of guessing or applying v3 or beta patterns.
+  Trigger on any uncertainty about an `effect` import, module, or type.
 ---
 
 # Effect v4 source reference
 
-This repo runs **Effect v4 (`4.0.0-beta.70`)**. Public docs lag the real APIs, and v3
-patterns frequently do **not** apply. The complete Effect v4 source is vendored at
-**`repos/effect`** (a `git subtree` of **`Effect-TS/effect-smol`**, the v4 dev repo,
-pinned to the `effect@4.0.0-beta.70` tag — it matches the installed version exactly).
-v4 lives in `effect-smol`, NOT `Effect-TS/effect` (still v3). Treat it as the
-authoritative reference — read it instead of guessing or trusting web search.
+The root `package.json` catalog pins the Effect version. The installed package is
+the authoritative reference: it ships its TypeScript source, declarations and
+examples. Read it instead of guessing or trusting web search.
 
 ## Golden rule
 
-**Don't assume — read the source.** If you are about to write an Effect v4 API call
-and you are not 100% certain of its current shape, look it up in `repos/effect` first.
-The cost of a grep is far lower than the cost of a wrong v3-flavored guess.
+**Don't assume, read the source.** If you are not certain of the current shape of
+an Effect API, look it up in `node_modules/effect` first. Run `bun install` if the
+folder is missing.
 
 ## Where things live
 
-All under `repos/effect/packages/effect/src/`. Module name maps 1:1 to the import:
-
 | Import | Source |
 |--------|--------|
-| `effect` (e.g. `Context`, `Effect`, `Layer`, `Schema`, `Data`, `DateTime`) | `src/<Module>.ts` |
-| `effect/unstable/http` | `src/unstable/http/` |
-| `effect/unstable/httpapi` | `src/unstable/httpapi/` |
-| `effect/unstable/rpc` | `src/unstable/rpc/` |
-| `effect/unstable/sql` | `src/unstable/sql/` |
-| `effect/unstable/reactivity` (Atom) | `src/unstable/reactivity/` |
+| `effect` (e.g. `Context`, `Effect`, `Layer`, `Schema`, `Data`, `DateTime`) | `node_modules/effect/src/<Module>.ts` |
+| `effect/http` | `node_modules/effect/src/http/` |
+| `effect/http-api` | `node_modules/effect/src/http-api/` |
+| `effect/rpc` | `node_modules/effect/src/rpc/` |
+| `effect/sql` | `node_modules/effect/src/sql/` |
+| `effect/reactivity` (Atom) | `node_modules/effect/src/reactivity/` |
+| `effect/ai` | `node_modules/effect/src/ai/` |
+| `effect/cli` | `node_modules/effect/src/cli/` |
 
-`@effect/sql-pg` and `@effect/atom-react` live under `repos/effect/packages/`.
+These modules have no `unstable` segment. An `effect/unstable/*` import comes from
+an old beta and does not resolve.
+
+`@effect/sql-pg` is installed under `packages/db/node_modules/@effect/`, and
+`@effect/atom-react` under `apps/react-app/node_modules/@effect/`.
 
 ## How to use it
 
-- **Resolve / verify an API:** open `repos/effect/packages/effect/src/<Module>.ts` and
-  read the exported `declare const` / class / interface. Grep for the symbol:
-  `rg "export (declare const|class|interface) <Name>" repos/effect/packages/effect/src`
-- **Find idiomatic usage:** search tests and examples —
-  `rg "<api>" repos/effect/packages/effect/test repos/effect/packages/effect/examples`
-- **Confirm an error/option shape** before constructing it (constructors changed a lot
-  between betas).
+- **Resolve or verify an API:** search the exported symbol:
+  `rg "export (declare )?(const|class|interface) <Name>" node_modules/effect/src`
+- **Find idiomatic usage:** start with the working `users` example in `apps/` and
+  `packages/`, then `node_modules/effect/ai-docs/src/index.md` and
+  `node_modules/effect/AGENTS.md`.
+- **Confirm an error or option shape** before constructing it.
 
 ## Hard rules
 
-- `repos/effect` is **read-only reference material**. Never edit it, never import from
-  it, never copy its files into `packages/` or `apps/`.
-- App/package code depends on the **published `effect` package** via the
-  root `package.json` workspace catalog — not the vendored tree.
-- It's excluded from search/auto-import/watching (`.vscode/settings.json`) and from the
-  Bun workspace discovery, TypeScript, and Bun test discovery, so it won't interfere with builds.
-- To refresh it:
-  `git subtree pull --prefix=repos/effect https://github.com/Effect-TS/effect-smol.git effect@4.0.0-beta.70 --squash`
-  (re-pin the tag to whatever version the catalog uses; use `main` for the latest)
+- Never edit files in `node_modules/effect`.
+- `repos/effect` is an older vendored snapshot, kept for history. Do not read it as
+  a reference, import from it, or copy its files into `packages/` or `apps/`.
+- Change the version only in the root `package.json` catalog, and keep `effect` and
+  every `@effect/*` package on the same version.
 
-## Known v4 deltas (verify against source if in doubt)
+## Patterns that differ from v3
 
-- **`ServiceMap` → `Context`**: the module was renamed back to `Context`. Use
-  `Context.Service<Self, Shape>()("Id")`, `Context.Reference<T>("Id", { defaultValue })`,
-  `Context.make(key, value)`, `Context.add`, `Context.get`.
-- **`SqlError`** wraps a structured reason:
-  `new SqlError.SqlError({ reason: new SqlError.UnknownError({ cause }) })` (the `cause`
-  field is now derived, not a constructor arg).
-- Service keys are yieldable directly: `const db = yield* Database` (no `FiberRef.get`).
-- See `AGENTS.md` → "Effect v4" for the project-level summary.
+- Define services with `Context.Service<Self, Shape>()("Id")` and optional ones with
+  `Context.Reference<T>("Id", { defaultValue })`.
+- Service keys are yieldable directly: `const db = yield* Database`.
+- `SqlError` wraps a structured reason:
+  `new SqlError.SqlError({ reason: new SqlError.UnknownError({ cause }) })`.

@@ -2,6 +2,13 @@
 
 Guidance for coding agents working in this repository.
 
+## Start here
+
+Read the [project rules](.agents/skills/effect-on-cf/SKILL.md) before you add a
+feature, app, RPC procedure, endpoint, screen, login, migration or test, and before
+you ask a person an architecture question. They say where code goes, which interface
+to use, how to build login and roles, and what to test.
+
 ## Effect v4
 
 The root `package.json` pins Bun 1.5.0 and Effect 4.1.5. The Cloudflare
