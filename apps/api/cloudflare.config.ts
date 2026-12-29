@@ -3,7 +3,7 @@ import { bindings, defineConfig } from "cf/config";
 export default defineConfig({
 	worker: {
 		name: "api",
-		compatibilityDate: "2024-11-27",
+		compatibilityDate: "2026-12-07",
 		compatibilityFlags: ["nodejs_compat"],
 		entrypoint: "src/index.ts",
 		env: {

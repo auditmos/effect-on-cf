@@ -1,0 +1,69 @@
+name: Release
+
+# The same file in tstack-on-cf, saas-on-cf and astro-on-cf; hono-on-cf adds the
+# steps that start its deploys. Change one, change the others.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # Future-proof: opt into Node 24 for JS actions before GH forces it (2026-06-02 default, 2026-09-16 hard cutoff)
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # `prepare` installs the git hooks in the runner too. They are a local safety net
+  # and must not fire on an automated push.
+  SKIP_SIMPLE_GIT_HOOKS: "1"
+
+jobs:
+  # The checks a pull request gets, from the same file: nothing is released
+  # that a pull request would not have been allowed to merge.
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  release:
+    name: Release
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Runs semantic-release. Conventional Commits → version bump:
+      #   feat:                                            → minor
+      #   fix: / perf: / revert: / refactor:               → patch
+      #   BREAKING CHANGE: footer                          → major
+      #     (a `!` after the type is not read: `feat!:` alone releases nothing)
+      #   docs: / chore: / ci: / style: / test: / build:   → no release
+      # Full rule set in .releaserc.json (commit-analyzer plugin).
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx semantic-release

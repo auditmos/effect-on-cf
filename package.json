@@ -9,12 +9,13 @@
 		"node": ">=24.18.0"
 	},
 	"scripts": {
+		"prepare": "simple-git-hooks",
 		"dev": "pnpm run --parallel --filter api --filter react-app dev",
 		"dev:api": "pnpm run --filter api dev",
 		"dev:react-app": "pnpm run --filter react-app dev",
 		"dev:mcp": "pnpm run --filter mcp dev",
 		"build": "pnpm -r run build",
-		"types": "pnpm -r run types",
+		"types": "pnpm -r run types && tsc -p scripts",
 		"clean": "pnpm -r run clean",
 		"test": "bun test",
 		"test:watch": "bun test --watch",
@@ -30,15 +31,30 @@
 		"deps:major:update": "taze -r major -w --no-node-version",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
-		"lint:ci": "biome ci ."
+		"lint:ci": "biome ci .",
+		"knip": "knip",
+		"deps:report": "tsx scripts/deps-report.ts",
+		"release": "semantic-release",
+		"release:dry": "semantic-release --dry-run"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.8",
+		"@semantic-release/changelog": "^6.0.3",
+		"@semantic-release/git": "^10.0.1",
 		"@types/bun": "1.5.0",
 		"@types/node": "^24.19.5",
 		"bun": "1.5.0",
 		"effect": "catalog:",
+		"knip": "^6.59.0",
+		"semantic-release": "^25.0.9",
+		"simple-git-hooks": "^2.14.0",
 		"taze": "^21.4.0",
-		"typescript": "^5.9.3"
+		"tsx": "^4.23.16",
+		"typescript": "^5.9.3",
+		"yaml": "^2.9.1"
+	},
+	"simple-git-hooks": {
+		"pre-commit": "pnpm run lint:ci",
+		"pre-push": "pnpm run types && pnpm run knip"
 	}
 }

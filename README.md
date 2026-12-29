@@ -232,7 +232,6 @@ import { bindings, defineConfig } from "cf/config"
 export default defineConfig({
   worker: {
     name: "api",
-    compatibilityDate: "2024-11-27",
     compatibilityFlags: ["nodejs_compat"],
     entrypoint: "src/index.ts",
     env: {

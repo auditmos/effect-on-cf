@@ -11,7 +11,7 @@ catalog:
   "@types/react": "^19.3.4"
   "@ui-sdk/core": "0.1.0-beta.16"
   "@ui-sdk/react": "0.1.0-beta.16"
-  "cf": "1.0.0"
+  "cf": "^1.4.0"
   "effect": "4.1.5"
   "wrangler": "4.172.1"
 
@@ -19,6 +19,7 @@ allowBuilds:
   bun: true
   esbuild: true
   sharp: true
+  simple-git-hooks: true
   workerd: true
 
 # drizzle-kit still pulls in the deprecated @esbuild-kit/core-utils, whose

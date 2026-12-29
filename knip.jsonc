@@ -1,0 +1,21 @@
+{
+	"$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+	// Delete or wire what knip reports; an exemption that has to stay says why, beside it.
+	"workspaces": {
+		".": {
+			"entry": ["scripts/*.ts", "taze.config.ts"],
+			// Linked at the root so agents can read its source in node_modules/effect.
+			"ignoreDependencies": ["effect"]
+		},
+		"apps/api": {
+			// cf runs Wrangler's bundler from the app's own node_modules.
+			"ignoreDependencies": ["wrangler"]
+		},
+		"apps/mcp": {
+			"ignoreDependencies": ["wrangler"]
+		},
+		"apps/react-app": {
+			"entry": ["src/routes/**/*.tsx"]
+		}
+	}
+}

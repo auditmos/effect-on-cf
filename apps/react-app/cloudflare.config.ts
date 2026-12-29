@@ -3,7 +3,7 @@ import { bindings, defineConfig } from "cf/config";
 export default defineConfig({
 	worker: {
 		name: "react-app",
-		compatibilityDate: "2025-04-01",
+		compatibilityDate: "2026-12-07",
 		compatibilityFlags: ["nodejs_compat"],
 		entrypoint: "./worker/index.ts",
 		assets: {
