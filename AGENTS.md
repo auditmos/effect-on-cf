@@ -20,30 +20,50 @@ exact version in use.
 ## Commands
 
 ```bash
-# Root commands
-pnpm install          # Install dependencies
+# From the root
+pnpm run init-project     # Name a new project and bind its domain
+pnpm install              # Install dependencies and git hooks
+pnpm run dev              # api and react-app; also dev:api, dev:react-app, dev:mcp
 pnpm run build            # Build packages and apps in dependency order
-pnpm run types            # Type check all packages/apps (runs per-package)
-pnpm test                 # Run the workspace tests with Docker running
-pnpm run test:db          # Run the isolated PostgreSQL tests
+pnpm run types            # Type check every package and scripts/ (after a build)
+pnpm run lint             # Biome; lint:fix also formats
+pnpm run knip             # Unused files, exports and dependencies
+pnpm test                 # All tests, with Docker running
+pnpm run test:db          # The PostgreSQL tests alone
+pnpm exec bun test apps/api   # One folder's tests
 
-# App development (run from app directory)
-cd apps/api
-pnpm run dev              # Start local dev server (cf dev)
-pnpm run build            # Type check, then build Build Output (cf build)
-pnpm run deploy           # Deploy to Cloudflare (cf deploy)
-pnpm run cf-typegen       # Regenerate Env types (cf workers types)
+pnpm run deploy:staging:api   # Also deploy:production:*, and :react-app, :mcp
 
-# Database operations (run from packages/db)
-cd packages/db
-pnpm run db:generate --name=describe_the_change   # Generate migrations
+pnpm run db:generate --name=describe_the_change   # Generate a migration
 pnpm run db:check                                 # Check migration history
-DATABASE_URL=postgres://... pnpm run db:migrate   # Run migrations
+DATABASE_URL=postgres://... pnpm run db:migrate   # Apply migrations
+
+# From an app's folder, after a change to its bindings
+pnpm run cf-typegen
 ```
+
+## Before you say it is done
+
+Run `lint`, `build`, `types`, `db:check`, `test` and `knip`. CI runs the same list in
+the job `Checks`, then most of it on a project made with `init-project`.
+
+## Commits and releases
+
+Commits follow Conventional Commits. A push to `main` runs
+`.github/workflows/release.yml`: the CI checks, then semantic-release, which cuts a
+release for `feat:`, `fix:`, `perf:`, `revert:` and `refactor:` and none for other
+types. The hooks run `lint:ci` before a commit, and `types` and `knip` before a push.
+
+## Documentation
+
+Agents read these files as instructions, so every path they name has to exist:
+`scripts/doc-truth.test.ts` checks it. Each app and package has its own `AGENTS.md`.
+Never add a `CLAUDE.md`: Claude Code then reads that instead. Document what is built,
+not what is planned.
 
 ## Architecture
 
-This is a Cloudflare Workers monorepo using Effect-TS. Apps import from shared packages via TypeScript path aliases (`@repo/*`).
+This is a Cloudflare Workers monorepo using Effect-TS. Apps import the shared packages by name (`@repo/*`).
 
 ### Package Dependency Flow
 

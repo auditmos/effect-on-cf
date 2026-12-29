@@ -1,12 +1,12 @@
-# Szkielet panelu: sprawdzony kod
+# Panel skeleton: verified code
 
-Kod przechodzi build, typy i testy na wersjach przypiętych w `package.json` (Effect 4.1.5). Skopiuj go i dopasuj role. Dopóki nie podłączysz `SessionsLive` do prawdziwego logowania, każde wywołanie RPC kończy się `Unauthorized`, więc wdrażaj całość razem z logowaniem. Wariant poniżej zakłada `/api/auth/*` w `apps/api`. Jeśli logowanie obsługuje Worker panelu, pomiń binding `API` i obsłuż `/api/auth/*` w bramie.
+This code passed the build, types and tests with Effect 4.1.5. Copy it and adapt the roles, then run `pnpm run lint:fix` for the repository's formatting. Until you connect `SessionsLive` to a real login, every RPC call ends in `Unauthorized`, so deploy the whole thing together with login. The variant below assumes `/api/auth/*` in `apps/api`. If the panel's Worker handles login, leave out the `API` binding and handle `/api/auth/*` in the gateway.
 
-## 1. Błędy dostępu
+## 1. Access errors
 
 `packages/domain/src/errors/auth.ts`
 
-Wyeksportuj oba z `packages/domain/src/errors/index.ts`.
+Export both from `packages/domain/src/errors/index.ts`.
 
 ```ts
 import { Schema as S } from "effect"
@@ -26,11 +26,11 @@ export class Forbidden extends S.TaggedError<Forbidden>()(
 ) {}
 ```
 
-## 2. Kontrakt middleware
+## 2. Middleware contract
 
 `packages/contracts/src/rpc/middleware/session.ts`
 
-Wyeksportuj z `packages/contracts/src/rpc/index.ts`.
+Export it from `packages/contracts/src/rpc/index.ts`.
 
 ```ts
 import { Context, Schema } from "effect"
@@ -58,45 +58,43 @@ export class SessionMiddleware extends RpcMiddleware.Service<SessionMiddleware, 
 }) {}
 ```
 
-## 3. Role przy procedurach
+## 3. Roles on procedures
 
 `packages/contracts/src/rpc/procedures/users.ts`
 
 ```diff
-@@ -6,6 +6,7 @@ import {
-   UserCreationError,
-   UserNotFoundError,
+ 	UserCreationError,
+ 	UserNotFoundError,
  } from "@repo/domain"
 +import { AllowedRoles, SessionMiddleware } from "../middleware"
  
  /** `createdAt` is a Date in the application and an ISO string on the wire. */
  export const UserRpcSchema = Schema.Struct({
-@@ -24,17 +25,19 @@ export const getUser = Rpc.make("getUser", {
-   payload: Schema.Struct({ id: Schema.Number }),
-   success: UserRpcSchema,
-   error: Schema.Union([UserNotFoundError, DatabaseConnectionError]),
+ 	payload: Schema.Struct({ id: Schema.Number }),
+ 	success: UserRpcSchema,
+ 	error: Schema.Union([UserNotFoundError, DatabaseConnectionError]),
 -})
 +}).annotate(AllowedRoles, ["member", "admin"])
  
  export const listUsers = Rpc.make("listUsers", {
-   success: UsersListRpcSchema,
-   error: DatabaseConnectionError,
+ 	success: UsersListRpcSchema,
+ 	error: DatabaseConnectionError,
 -})
 +}).annotate(AllowedRoles, ["member", "admin"])
  
  export const createUser = Rpc.make("createUser", {
-   payload: CreateUserSchema,
-   success: UserRpcSchema,
-   error: Schema.Union([UserCreationError, DatabaseConnectionError]),
+ 	payload: CreateUserSchema,
+ 	success: UserRpcSchema,
+ 	error: Schema.Union([UserCreationError, DatabaseConnectionError]),
 -})
 +}).annotate(AllowedRoles, ["admin"])
  
  export const UsersRpc = RpcGroup.make(getUser, listUsers, createUser)
-+  // Covers only the procedures already in the group. Keep it last.
-+  .middleware(SessionMiddleware)
++	// Covers only the procedures already in the group. Keep it last.
++	.middleware(SessionMiddleware)
 ```
 
-## 4. Implementacja middleware
+## 4. Middleware implementation
 
 `apps/react-app/worker/services/session.ts`
 
@@ -127,12 +125,11 @@ export const SessionMiddlewareLive = Layer.effect(
 )
 ```
 
-## 5. Podpięcie w routerze
+## 5. Wiring it into the router
 
 `apps/react-app/worker/runtime.ts`
 
 ```diff
-@@ -6,14 +6,19 @@ import { UsersRpc } from "@repo/contracts/rpc"
  import type { Database } from "@repo/db/database"
  import type { DatabaseConnectionError } from "@repo/domain"
  import { makeUsersHandlers } from "./handlers/users"
@@ -141,21 +138,21 @@ export const SessionMiddlewareLive = Layer.effect(
  /** Initialize the router and RPC server once per isolate. */
 -export const makeWorker = (database: Layer.Layer<Database, DatabaseConnectionError>) =>
 +export const makeWorker = (
-+  database: Layer.Layer<Database, DatabaseConnectionError>,
-+  sessions: Layer.Layer<Sessions>,
++	database: Layer.Layer<Database, DatabaseConnectionError>,
++	sessions: Layer.Layer<Sessions>,
 +) =>
-   Worker.make(
-     HttpRouter.toHttpEffect(
-       RpcServer.layerHttp({ group: UsersRpc, path: "/rpc", protocol: "http" }).pipe(
-         Layer.provide([
-           makeUsersHandlers(database),
-+          SessionMiddlewareLive.pipe(Layer.provide(sessions)),
-           RpcSerialization.layerJson,
-           HttpServer.layerServices,
-         ]),
+ 	Worker.make(
+ 		HttpRouter.toHttpEffect(
+ 			RpcServer.layerHttp({ group: UsersRpc, path: "/rpc", protocol: "http" }).pipe(
+ 				Layer.provide([
+ 					makeUsersHandlers(database),
++					SessionMiddlewareLive.pipe(Layer.provide(sessions)),
+ 					RpcSerialization.layerJson,
+ 					HttpServer.layerServices,
+ 				]),
 ```
 
-## 6. Brama: jeden host i kontrola Origin
+## 6. Gateway: one host and the Origin check
 
 `apps/react-app/worker/gateway.ts`
 
@@ -179,7 +176,7 @@ export const makeGateway = (rpc: Handler, api: () => { fetch: (request: Request)
 })
 ```
 
-## 7. Punkt wejścia
+## 7. Entry point
 
 `apps/react-app/worker/index.ts`
 
@@ -199,31 +196,24 @@ const SessionsLive = Layer.succeed(Sessions, {
 export default makeGateway(makeWorker(DatabaseLive, SessionsLive), () => env.API) satisfies ExportedHandler<Env>
 ```
 
-## 8. Trasy i binding
+## 8. Routes and binding
 
-`apps/react-app/cloudflare.config.ts`
+In `apps/react-app/cloudflare.config.ts`, add the path in `shared` and the binding to the `env` of every environment. Each environment names its own api Worker, so staging never reaches production.
 
-```diff
-@@ -13,9 +13,11 @@ export default defineConfig({
-       // origin, so the client calls the relative path `/rpc`. Both the bare path
-       // and the trailing-slash form (what the RPC client actually posts to) route
-       // to the Worker.
--      runWorkerFirst: ["/rpc", "/rpc/"],
-+      runWorkerFirst: ["/rpc", "/rpc/", "/api/*"],
-     },
-     env: {
-+      // The api Worker owns /api/auth/*. The browser only ever sees the panel origin.
-+      API: bindings.worker({ worker: "api" }),
-       // Hyperdrive — Postgres connection pooling for the RPC worker. `cf dev`
-       // connects to the packages/db docker-compose database; set
-       // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE (shell or .env)
+```ts
+// shared.assets
+runWorkerFirst: ["/rpc", "/rpc/", "/api/*"],
+
+// env of dev; staging and production end in their own name
+// The api Worker owns /api/auth/*. The browser only ever sees the panel origin.
+API: bindings.worker({ worker: `${projectName}-api-dev` }),
 ```
 
-## 9. Test dostępu
+## 9. Access test
 
 `apps/react-app/test/session.test.ts`
 
-Istniejący `worker.test.ts` potrzebuje warstwy `Sessions` z zalogowanym użytkownikiem i nagłówka `cookie`. W `src/routes/index.tsx` obsłuż `Unauthorized` i `Forbidden`, czego wymaga kompilator.
+The existing `worker.test.ts` needs a `Sessions` layer with a signed-in user and a `cookie` header. In `src/routes/index.tsx` handle `Unauthorized` and `Forbidden`, which the compiler requires.
 
 ```ts
 import { expect, it } from "bun:test"
@@ -310,7 +300,7 @@ it("sends /api/* to the api Worker and rejects RPC posts from another origin", a
 
 `packages/db/scripts/seed.ts`
 
-Dodaj skrypt `"db:seed": "bun scripts/seed.ts"` w `packages/db/package.json`. Gdy powstanie tabela z rolami, seed zapisuje też rolę.
+Add the script `"db:seed": "bun scripts/seed.ts"` to `packages/db/package.json`. Once there is a table with roles, the seed writes the role too.
 
 ```ts
 import { Effect } from "effect"

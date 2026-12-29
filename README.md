@@ -1,4 +1,6 @@
-# Effect Worker Monorepo
+# Effect on Cloudflare
+
+*AI agent index: [llms.txt](./llms.txt)*
 
 A full-stack TypeScript monorepo built on [Effect](https://effect.website) v4 and
 Cloudflare Workers. One set of schemas and contracts powers a REST API, a React
@@ -19,6 +21,15 @@ and coding agents alike.
 | `LanguageModel` (`effect/ai`) | `packages/ai` | Schema-validated AI operations with prompt evals |
 | `SqlClient` (`effect/sql`, `@effect/sql-pg`) | `packages/db` | Query programs over PostgreSQL |
 
+## Using this template
+
+1. Click **Use this template** on GitHub (or `gh repo create --template`).
+2. `pnpm install`
+3. `pnpm run init-project` names the project and its Workers and, if you give it a
+   domain, sets the custom domains. You can run it again.
+4. Start the database and the apps: see [Local development](#local-development).
+5. Before a deploy, set the Hyperdrive IDs: see [Deployment](#deployment).
+
 ## Quick start
 
 Use pnpm 12, pinned in `package.json`, and the Node.js version in
@@ -36,9 +47,9 @@ pnpm test         # Run all tests (Docker running)
 Then start the app you're working on (see [Local development](#local-development)):
 
 ```bash
-pnpm run --filter api dev         # REST API on http://127.0.0.1:8787
-pnpm run --filter react-app dev   # React app + RPC Worker on http://localhost:3001
-pnpm run --filter mcp dev         # MCP Worker on http://127.0.0.1:8788/mcp
+pnpm run dev:api         # REST API on http://127.0.0.1:8787
+pnpm run dev:react-app   # React app + RPC Worker on http://localhost:3001
+pnpm run dev:mcp         # MCP Worker on http://127.0.0.1:8788/mcp
 pnpm exec bun apps/cli/src/index.ts --help # CLI
 ```
 
@@ -216,31 +227,59 @@ database, export an override whose suffix matches the binding name:
 export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="postgres://user:pass@host:5432/db"
 ```
 
-Deploy an app from the repo root with `pnpm run --filter <app> deploy` (api,
-react-app, or mcp), which runs `cf deploy`. Set your Hyperdrive ID in each
-`cloudflare.config.ts` first, and `API_URL` for mcp. Sign in once with
-`cf auth login`, or set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in CI.
+## Deployment
+
+Each Worker has three environments: `dev`, `staging` and `production`. Before the
+first deploy of one:
+
+1. Set its Hyperdrive ID in `cloudflare.config.ts` of api and react-app, and bind a
+   domain with `pnpm run init-project`. The mcp Worker calls the API at that domain.
+2. Sign in with `pnpm run --filter api exec cf auth login`, or set
+   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+3. Apply the migrations with that database's `DATABASE_URL`: `pnpm run db:migrate`.
+
+```bash
+pnpm run deploy:staging:api
+pnpm run deploy:staging:react-app
+pnpm run deploy:staging:mcp       # production: deploy:production:*
+```
+
+The template does not deploy from CI.
+
+## Releases and maintenance
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/). A push
+to `main` runs every check, then semantic-release tags a version and updates the
+changelog when a commit calls for one.
+
+| Workflow | When | Does |
+| --- | --- | --- |
+| `deps-update.yml` | Mondays | Opens a pull request with minor and patch updates |
+| `compat-date.yml` | Tuesdays | Opens a pull request when `compatibilityDate` is stale |
+| `deps-report.yml` | Monthly | Lists the major upgrades available in one issue |
+
+Exact pins, such as Effect and Biome, move by hand.
 
 ## Cloudflare CLI
 
 Each Worker app (api, react-app, mcp) declares its name, compatibility
-settings, bindings, and assets in a typed `cloudflare.config.ts`:
+settings, bindings, and assets in a typed `cloudflare.config.ts`, with one complete
+configuration per environment. `--mode` chooses it:
 
 ```typescript
-import { bindings, defineConfig } from "cf/config"
-
-export default defineConfig({
-  worker: {
-    name: "api",
-    compatibilityFlags: ["nodejs_compat"],
-    entrypoint: "src/index.ts",
-    env: {
-      MY_KV: bindings.kv({ id: "xxx" }),
-      MY_R2: bindings.r2({ name: "xxx" }),
-      HYPERDRIVE: bindings.hyperdrive({ id: "xxx" }),
-    },
-  },
-})
+export default defineConfig(({ mode }) => {
+  switch (mode) {
+    case "staging":
+      return {
+        worker: {
+          ...shared,
+          name: `${projectName}-api-staging`,
+          env: { HYPERDRIVE: bindings.hyperdrive({ id: "xxx" }) },
+        },
+      };
+    // dev and production
+  }
+});
 ```
 
 The app scripts call `cf`, which each Worker app pins from the root catalog:
@@ -249,7 +288,7 @@ The app scripts call `cf`, which each Worker app pins from the root catalog:
 | --- | --- | --- |
 | `dev` | `cf dev` | Local dev server |
 | `build` | `cf build` | Writes Build Output to `.cloudflare/output/v1/` |
-| `deploy` | `cf deploy` | Builds, uploads, and deploys |
+| `deploy:staging`, `deploy:production` | `cf deploy --mode <environment>` | Builds, uploads, and deploys |
 | `cf-typegen` | `cf workers types` | Writes `Env` and runtime types to `.cloudflare/types/` |
 
 - api and mcp build with Wrangler's bundler, which `cf` runs from the app's own
@@ -264,7 +303,7 @@ The app scripts call `cf`, which each Worker app pins from the root catalog:
 ## Project structure
 
 ```
-effect-worker-mono/
+effect-on-cf/
 ├── apps/
 │   ├── api/                  # REST API Worker
 │   │   ├── cloudflare.config.ts  # Worker config and bindings (cf)
@@ -285,23 +324,28 @@ effect-worker-mono/
 │   ├── cloudflare/           # Worker adapter and binding wrappers
 │   ├── ai/                   # AI operations, examples, and evals
 │   └── ui/                   # React controls and design tokens
-├── .agents/skills/           # Agent skills: effect-atom, ui-sdk
-└── .claude/skills/           # Agent skill: effect-v4
+├── scripts/                  # init-project, maintenance jobs, repository tests
+├── .agents/skills/           # Agent skills: effect-on-cf, effect-atom, ui-sdk
+└── .claude/                  # Agent rules, hooks and the effect-v4 skill
 ```
 
 ## Scripts
 
 | Command | Description |
 | --- | --- |
+| `pnpm run init-project` | Name a new project and bind its domain |
+| `pnpm run dev` | Start api and react-app |
 | `pnpm run build` | Build packages and apps |
+| `pnpm run lint` | Lint and check formatting (`lint:fix` to fix) |
+| `pnpm run knip` | Find unused files, exports and dependencies |
 | `pnpm run types` | Type check every package and app |
 | `pnpm test` | Run all tests (Docker running) |
 | `pnpm run test:db` | Run the PostgreSQL suite |
 | `pnpm run test:coverage` | Generate a coverage report |
 | `pnpm run clean` | Remove package `dist` folders |
 
-GitHub Actions runs the build, type check, migration check, and tests on every
-push and pull request to `main`.
+GitHub Actions runs lint, build, types, the migration check, tests and knip on every
+pull request, and again before a release.
 
 ## Working with agents
 

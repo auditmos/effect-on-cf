@@ -1,177 +1,177 @@
 ---
 name: effect-on-cf
-description: Zasady budowania projektów z template'u effect-on-cf. Użyj przed każdą nową funkcją, aplikacją, procedurą RPC, endpointem, ekranem, logowaniem, migracją lub testem w tym repo oraz zanim zadasz człowiekowi pytanie o architekturę.
+description: Rules for building projects from the effect-on-cf template. Use before every new feature, app, RPC procedure, endpoint, screen, login, migration or test in this repo, and before you ask a person an architecture question.
 ---
 
-# Zasady pracy agentów z template'em effect-on-cf
+# Rules for agents working with the effect-on-cf template
 
-Agent, który buduje projekt z template'u `effect-on-cf`, stosuje te zasady bez pytania. Pytanie do człowieka jest uzasadnione tylko w przypadkach z sekcji 1.
+An agent that builds a project from the `effect-on-cf` template applies these rules without asking. A question to a person is justified only in the cases listed in section 1.
 
-Przykład `users` jest wzorem dla każdej kolejnej funkcji. Template nie zawiera logowania, ról, układu panelu ani seeda. Buduj je według sekcji 7 i gotowego kodu w [references/szkielet-panelu.md](references/szkielet-panelu.md).
+The `users` example is the model for every new feature. The template has no login, roles, panel layout or seed. Build them according to section 7 and the ready-made code in [references/panel-skeleton.md](references/panel-skeleton.md).
 
-## 1. Zanim zapytasz
+## 1. Before you ask
 
-1. **Z1. Szukaj odpowiedzi w tej kolejności:** ten plik, istniejący przykład `users` w repo, źródła i przykłady w `node_modules/effect` (`src`, `ai-docs`), dokumentacja Cloudflare. Pierwsza odpowiedź wygrywa.
-2. **Z2. Pytaj człowieka tylko o:** znaczenie biznesowe, listę ról i ich uprawnień, dane osobowe, koszty, usunięcie danych, publiczny kontrakt API i nazwę domeny.
-3. **Z3. Brak domeny, projektu graficznego ani dostawcy poczty nie blokuje pracy.** Przyjmij wartość z konfiguracji, zapisz założenie i idź dalej.
-4. **Z4. Wybór między RPC a API jest odwracalny.** Logika leży w pakietach, więc przeniesienie to nowy handler. Wybierz według sekcji 4 i nie eskaluj.
+1. **Z1. Look for the answer in this order:** this file, the existing `users` example in the repo, the source and examples in `node_modules/effect` (`src`, `ai-docs`), the Cloudflare documentation. The first answer wins.
+2. **Z2. Ask a person only about:** business meaning, the list of roles and their permissions, personal data, costs, deleting data, the public API contract and the domain name.
+3. **Z3. A missing domain, visual design or email provider does not block work.** Take the value from configuration, write down the assumption and carry on.
+4. **Z4. The choice between RPC and API is reversible.** The logic lives in packages, so moving it means a new handler. Choose according to section 4 and do not escalate.
 
-## 2. Gdzie co leży
+## 2. What goes where
 
-| Co powstaje | Miejsce | Zasada |
+| What you create | Place | Rule |
 | --- | --- | --- |
-| Typy, walidacja, błędy domenowe | `packages/domain` | Jedna definicja dla wszystkich aplikacji |
-| Tabele, migracje, zapytania | `packages/db` | SQL tylko tutaj, nigdy w handlerze |
-| Kształt wejścia, wyjścia i błędów | `packages/contracts/src/{api,rpc}` | Bez implementacji |
-| Operacje AI | `packages/ai/src/operations` | Model podaje punkt wejścia |
-| Kontrolki i tokeny | `packages/ui` | Układ stron należy do aplikacji |
-| Ekrany i atomy | `apps/react-app/src` | Tylko klient RPC, bez bazy |
-| Procedury panelu | `apps/react-app/worker` | Cienkie handlery |
-| API publiczne, MCP, CLI | `apps/{api,mcp,cli}` | MCP i CLI wołają API, nie bazę |
+| Types, validation, domain errors | `packages/domain` | One definition for all apps |
+| Tables, migrations, queries | `packages/db` | SQL only here, never in a handler |
+| Shape of input, output and errors | `packages/contracts/src/{api,rpc}` | No implementation |
+| AI operations | `packages/ai/src/operations` | The entry point supplies the model |
+| Controls and tokens | `packages/ui` | Page layout belongs to the app |
+| Screens and atoms | `apps/react-app/src` | RPC client only, no database |
+| Panel procedures | `apps/react-app/worker` | Thin handlers |
+| Public API, MCP, CLI | `apps/{api,mcp,cli}` | MCP and CLI call the API, not the database |
 
-1. **M1. Zależności idą w jedną stronę:** `domain`, potem `db` i `contracts`, potem `apps`. Kontrakt nigdy nie importuje `db`.
-2. **M2. Handler nie zawiera SQL ani reguł biznesowych.** Woła zapytanie lub usługę z pakietu i zwraca kształt z kontraktu.
-3. **M3. O tym, skąd bierze się baza, model i sesja, decyduje wyłącznie punkt wejścia** (`index.ts`). Reszta prosi o usługę.
+1. **M1. Dependencies go one way:** `domain`, then `db` and `contracts`, then `apps`. A contract never imports `db`.
+2. **M2. A handler contains no SQL and no business rules.** It calls a query or a service from a package and returns the shape from the contract.
+3. **M3. Only the entry point** (`index.ts`) **decides where the database, model and session come from.** Everything else asks for a service.
 
-## 3. Kolejność pracy nad funkcją
+## 3. Order of work on a feature
 
-Kolejność jest stała. Nie zaczynaj od ekranu.
+The order is fixed. Do not start with the screen.
 
-1. Schemat i błędy w `domain`, tabela i migracja w `db`.
-2. Zapytanie w `db/src/queries` i test na prawdziwym Postgresie.
-3. Kontrakt: wejście, wynik, błędy, dozwolone role.
-4. Handler i podpięcie grupy w `runtime.ts`.
-5. Atom i ekran albo komenda, albo narzędzie MCP.
-6. Test na granicy Workera, potem `build`, `types`, `test`.
+1. Schema and errors in `domain`, table and migration in `db`.
+2. Query in `db/src/queries` and a test against real Postgres.
+3. Contract: input, output, errors, allowed roles.
+4. Handler, and the group wired up in `runtime.ts`.
+5. Atom and screen, or a command, or an MCP tool.
+6. Test at the Worker boundary, then `build`, `types`, `test`.
 
-## 4. Który interfejs wybrać
+## 4. Which interface to choose
 
-| Kto woła | Użyj | Dlaczego |
+| Who calls | Use | Why |
 | --- | --- | --- |
-| Nasz ekran | RPC w Workerze panelu | Obie strony są nasze, kształt można zmieniać |
-| Ktoś spoza repo, CLI, aplikacja mobilna | HttpApi | To umowa, której nie wolno łamać |
-| Asystent AI użytkownika | MCP | Standard dla zdalnych agentów |
-| Agent w terminalu | CLI z `--json` | Agent i tak pracuje w terminalu |
-| Praca dłuższa niż żądanie lub według harmonogramu | Osobny Worker z Durable Objects | RPC zleca, ekran odpytuje o postęp |
-| Wideo, obrazy, ciężkie obliczenia | Kontener wywołany z tego Workera | Worker tylko nadzoruje |
+| Our own screen | RPC in the panel's Worker | Both sides are ours, so the shape can change |
+| Someone outside the repo, CLI, mobile app | HttpApi | It is an agreement that must not be broken |
+| The user's AI assistant | MCP | The standard for remote agents |
+| An agent in a terminal | CLI with `--json` | The agent already works in the terminal |
+| Work longer than a request, or on a schedule | A separate Worker with Durable Objects | RPC starts it, the screen polls for progress |
+| Video, images, heavy computation | A container called from that Worker | The Worker only supervises |
 
-1. **I1. Panel nie woła publicznego API po dane.** Ma własne RPC pod `/rpc` na tym samym hoście, bez CORS.
-2. **I2. Nie dodawaj aplikacji na zapas.** Pełna architektura bywa przesadą. Zacznij od panelu i bazy, a kolejny Worker dodaj, gdy wymusza go tabela powyżej.
-3. **I3. Publiczne API wersjonuj od pierwszego klienta zewnętrznego.** Template ma samo `/api`; docelowo `/api/v1`.
+1. **I1. The panel does not call the public API for data.** It has its own RPC under `/rpc` on the same host, without CORS.
+2. **I2. Do not add apps in advance.** The full architecture is sometimes too much. Start with the panel and the database, and add another Worker when the table above requires it.
+3. **I3. Version the public API from the first external client.** The template has just `/api`; the target is `/api/v1`.
 
-## 5. Kontrakty i błędy
+## 5. Contracts and errors
 
-1. **K1. Wejście, wynik i każdy oczekiwany błąd mają schemat.** Handler nie waliduje ponownie.
-2. **K2. Błąd oczekiwany jest typem w kontrakcie, nieoczekiwany kończy się `Effect.orDie`.**
-3. **K3. Każdy punkt API ma adnotację `OpenApi.Summary`.** Z niej powstaje dokumentacja pod `/api/docs`. Przykład `users` jeszcze jej nie ma, dodawaj ją w nowych punktach.
-4. **K4. Kontrakt RPC dekoduje dane przed sprawdzeniem sesji.** Niezalogowany dostanie więc komunikat walidacji. Nie wpisuj do nich niczego poufnego.
+1. **K1. Input, output and every expected error have a schema.** The handler does not validate again.
+2. **K2. An expected error is a type in the contract; an unexpected one ends in `Effect.orDie`.**
+3. **K3. Every API endpoint has an `OpenApi.Summary` annotation.** The documentation at `/api/docs` is generated from it. The `users` example does not have it yet; add it to new endpoints.
+4. **K4. An RPC contract decodes data before the session is checked.** A signed-out caller therefore gets the validation message. Put nothing confidential in those messages.
 
-## 6. Baza i połączenia
+## 6. Database and connections
 
-1. **B1. Router i handlery powstają raz na izolat, połączenie z bazą w każdym żądaniu.** Połączenia z jednego żądania nie wolno użyć w innym.
-2. **B2. W template każde wywołanie w paczce RPC otwiera własne połączenie.** Nie wynoś go do zmiennej modułu.
-3. **B3. Panel używa konfiguracji Hyperdrive z wyłączonym cache.** Domyślnie wyniki `SELECT` są cache'owane do 60 s i zapis ich nie unieważnia, więc lista po dodaniu rekordu może wrócić stara, a cofnięta sesja dalej działać. Lokalnie tego nie widać. Cloudflare zaleca połączenie bez cache dla logowania, uprawnień i odczytu zaraz po zapisie. ([dokumentacja](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/))
-4. **B4. Kolumny czasu to `timestamp with time zone`.** Nie kopiuj `timestamp` bez strefy z tabeli `users`: na bazie z inną strefą niż UTC wartość wraca przesunięta.
-5. **B5. Zmiana schematu to zawsze wygenerowana migracja:** `db:generate`, przegląd SQL, `db:check`, commit. `db:push` nie służy do wspólnych baz.
+1. **B1. The router and handlers are created once per isolate, the database connection in every request.** A connection from one request must not be used in another.
+2. **B2. In the template every call in an RPC batch opens its own connection.** Do not move it into a module variable.
+3. **B3. The panel uses a Hyperdrive configuration with caching turned off.** By default `SELECT` results are cached for up to 60 s and a write does not invalidate them, so a list may come back stale after a record is added, and a revoked session may keep working. You cannot see this locally. Cloudflare recommends an uncached connection for login, permissions and reads right after a write. ([documentation](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/))
+4. **B4. Time columns are `timestamp with time zone`.** Do not copy the `timestamp` without a zone from the `users` table: on a database in a zone other than UTC the value comes back shifted.
+5. **B5. A schema change is always a generated migration:** `db:generate`, review the SQL, `db:check`, commit. `db:push` is not for shared databases.
 
-## 7. Szkielet panelu
+## 7. Panel skeleton
 
-Powstaje przed pierwszą funkcją z ekranem, jako osobna praca infrastrukturalna, w tej kolejności: brama i sesja, middleware z rolami, `/login`, układ z nawigacją, seed, test w przeglądarce. Logowanie należy do aplikacji webowej, także dla MCP i CLI.
+It is built before the first feature with a screen, as separate infrastructure work, in this order: gateway and session, middleware with roles, `/login`, layout with navigation, seed, browser test. Login belongs to the web app, for MCP and the CLI too.
 
-### Sesja
+### Session
 
-1. **P1. Przeglądarka zna jeden adres: panel.** SPA, `/rpc` i `/api/auth/*` są pod tym samym hostem.
-2. **P2. Nowy projekt: `/api/auth/*` obsługuje Worker panelu.** Jeśli logowanie stoi już w `apps/api`, panel przekazuje `/api/*` przez service binding `bindings.worker({ worker: "api" })`. Dla przeglądarki wynik jest ten sam.
-3. **P3. Ciasteczko sesji jest tylko dla hosta panelu:** `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`, bez `Domain`. Ciasteczko dla domeny nadrzędnej trafia do każdej subdomeny i wymaga wcześniejszej decyzji o domenie. Nie stosuj go.
-4. **P4. Domena nie blokuje szkieletu.** Kod używa ścieżek względnych, a adres jest tylko wartością konfiguracji.
-5. **P5. Każda nowa ścieżka Workera trafia do `runWorkerFirst`.** Bez wpisu `/api/*` zapytanie GET zwraca stronę SPA ze statusem 200, a POST 405.
-6. **P6. Worker odrzuca `/rpc` z obcym lub pustym nagłówkiem `Origin`.** Serwer RPC nie sprawdza typu treści. Bez tej kontroli żądanie `text/plain` z obcej strony dociera do bazy.
+1. **P1. The browser knows one address: the panel.** The SPA, `/rpc` and `/api/auth/*` are on the same host.
+2. **P2. New project: the panel's Worker handles `/api/auth/*`.** If login already lives in `apps/api`, the panel forwards `/api/*` through a service binding, `bindings.worker({ worker: ... })`, that names the api Worker of the same environment. For the browser the result is the same.
+3. **P3. The session cookie is for the panel's host only:** `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`, without `Domain`. A cookie for the parent domain reaches every subdomain and requires an earlier decision about the domain. Do not use it.
+4. **P4. The domain does not block the skeleton.** The code uses relative paths, and the address is only a configuration value.
+5. **P5. Every new Worker path goes into `runWorkerFirst`.** Without the `/api/*` entry, a GET request returns the SPA page with status 200, and a POST returns 405.
+6. **P6. The Worker rejects `/rpc` with a foreign or empty `Origin` header.** The RPC server does not check the content type. Without this check a `text/plain` request from another site reaches the database.
 
-### Rola w każdej procedurze
+### A role on every procedure
 
-7. **P7. Sesję i rolę sprawdza jedno middleware RPC, nie handler.** Dostarcza `CurrentUser` albo zwraca `Unauthorized` lub `Forbidden`, zanim otworzy się połączenie handlera z bazą.
-8. **P8. Dozwolone role są adnotacją przy procedurze w kontrakcie.** Brak adnotacji oznacza brak dostępu dla wszystkich.
+7. **P7. One RPC middleware checks the session and role, not the handler.** It provides `CurrentUser` or returns `Unauthorized` or `Forbidden` before the handler's database connection opens.
+8. **P8. The allowed roles are an annotation on the procedure in the contract.** No annotation means no access for anyone.
 
 ```ts
 export const createUser = Rpc.make("createUser", { payload, success, error })
-  .annotate(AllowedRoles, ["admin"])
+	.annotate(AllowedRoles, ["admin"]);
 
 export const UsersRpc = RpcGroup.make(getUser, listUsers, createUser)
-  .middleware(SessionMiddleware) // zawsze ostatnie
+	.middleware(SessionMiddleware); // always last
 ```
 
-9. **P9. `.middleware(...)` stoi na końcu grupy.** Procedura dodana po nim jest niechroniona, a kompilator milczy. Dlatego test przechodzi po `UsersRpc.requests` i wymaga middleware oraz co najmniej jednej roli.
-10. **P10. Tożsamość czytaj wyłącznie z ciasteczka sesji.** Klient może dopisać dowolny nagłówek w treści wywołania RPC, więc `x-user-id` nie jest dowodem.
-11. **P11. Rola odpowiada na pytanie „czy wolno", a zapytanie na „czyje dane".** Filtr po właścicielu lub organizacji jest warunkiem w SQL i pochodzi z `CurrentUser`, nigdy z danych wejściowych.
+9. **P9. `.middleware(...)` stands at the end of the group.** A procedure added after it is unprotected, and the compiler says nothing. That is why the test walks `UsersRpc.requests` and requires the middleware and at least one role.
+10. **P10. Read identity only from the session cookie.** A client can add any header in the body of an RPC call, so `x-user-id` proves nothing.
+11. **P11. The role answers "is it allowed", the query answers "whose data".** The filter by owner or organisation is a condition in SQL and comes from `CurrentUser`, never from the input.
 
-### Ekran logowania i układ
+### Login screen and layout
 
-12. **P12. Szkielet zawiera to, bez czego żadna funkcja nie dojdzie do swojego ekranu:** `/login`, wylogowanie, trasę nadrzędną z nawigacją, stany ładowania, błędu i braku uprawnień.
-13. **P13. Kryterium akceptacji należy do funkcji, kod może powstać wcześniej.** Szkielet robi działającą ścieżkę podstawową logowania. Funkcja „logowanie" odbiera kryteria i dokłada resztę, na przykład wygasły kod czy limit prób.
-14. **P14. Ukrycie przycisku lub trasy to wygoda, nie ochrona.** Decyduje zawsze serwer.
+12. **P12. The skeleton contains what every feature needs to reach its own screen:** `/login`, sign-out, a parent route with navigation, and the loading, error and no-permission states.
+13. **P13. An acceptance criterion belongs to a feature; the code may come earlier.** The skeleton delivers a working happy path for login. The "login" feature signs off the criteria and adds the rest, such as an expired code or an attempt limit.
+14. **P14. Hiding a button or a route is convenience, not protection.** The server always decides.
 
-### Dane do testów w przeglądarce
+### Data for browser tests
 
-15. **P15. Skrypt `db:seed` czyści i zasila bazę zawsze tak samo:** stałe identyfikatory, daty i po jednym użytkowniku na rolę. Działa tylko na `localhost`.
-16. **P16. Dane są wymyślone, w domenie `example.com`.** Seed używa tych samych funkcji co testy zapytań.
-17. **P17. Test w przeglądarce loguje się prawdziwą ścieżką.** Kod jednorazowy przechwytuje testowa warstwa wysyłki poczty. Żadnego tylnego wejścia w kodzie produkcyjnym.
+15. **P15. The `db:seed` script clears and fills the database the same way every time:** fixed identifiers, dates and one user per role. It runs only on `localhost`.
+16. **P16. The data is invented, in the `example.com` domain.** The seed uses the same functions as the query tests.
+17. **P17. The browser test signs in through the real path.** A test layer for sending email captures the one-time code. No back door in production code.
 
-## 8. React i atomy
+## 8. React and atoms
 
-1. **R1. Domyślnie Effect Atom, nie TanStack Query.** Obietnica gubi typ błędu, atom zachowuje go aż do ekranu.
-2. **R2. Jeden klient RPC na grupę, na poziomie modułu.**
-3. **R3. Zapis i odczyt tej samej listy mają wspólny `reactivityKeys`.** Wtedy lista odświeża się sama.
-4. **R4. Ekran obsługuje trzy stany:** ładowanie, sukces, błąd rozpoznany po `_tag`. Przy odświeżaniu zostają poprzednie dane.
-5. **R5. `Unauthorized` prowadzi do `/login` w jednym miejscu,** a nie w każdym komponencie.
+1. **R1. Effect Atom by default, not TanStack Query.** A promise loses the error type; an atom keeps it all the way to the screen.
+2. **R2. One RPC client per group, at module level.**
+3. **R3. A write and a read of the same list share `reactivityKeys`.** The list then refreshes by itself.
+4. **R4. A screen handles three states:** loading, success, and an error recognised by `_tag`. The previous data stays during a refresh.
+5. **R5. `Unauthorized` leads to `/login` in one place,** not in every component.
 
-## 9. API publiczne, CLI i MCP
+## 9. Public API, CLI and MCP
 
-1. **H1. Uwierzytelnianie API to middleware w kontrakcie,** z kluczem `x-api-key` i tokenem CLI, które dostarcza ten sam `CurrentUser`.
-2. **H2. Klient HTTP powstaje z kontraktu** (`HttpApiClient.make(WorkerApi)`). Nie pisz `fetch` ręcznie.
-3. **H3. CLI: schemat na każdej fladze, `--json`, stałe kody wyjścia, limit 10 s, ponawianie tylko odczytów.**
-4. **H4. Narzędzie MCP ma opis, kiedy go użyć, oraz schemat wejścia, wyniku i błędu.**
-5. **H5. Zdalny MCP bez logowania wystawia tylko `health`.** Dane użytkowników dopiero po OAuth.
+1. **H1. API authentication is middleware in the contract,** with an `x-api-key` key and a CLI token, both providing the same `CurrentUser`.
+2. **H2. The HTTP client is created from the contract** (`HttpApiClient.make(WorkerApi)`). Do not write `fetch` by hand.
+3. **H3. CLI: a schema on every flag, `--json`, fixed exit codes, a 10 s limit, retries for reads only.**
+4. **H4. An MCP tool has a description of when to use it, and a schema for input, output and error.**
+5. **H5. A remote MCP without login exposes only `health`.** User data comes only after OAuth.
 
-## 10. Operacje AI
+## 10. AI operations
 
-1. **O1. Wejście i wynik mają schemat, a operacja nie zna nazwy modelu.** Model jest warstwą w punkcie wejścia.
-2. **O2. Każde wywołanie ma limit czasu i ponawianie tylko błędów przejściowych.**
-3. **O3. Zmiana promptu lub modelu wymaga porównania na zestawie przypadków.**
+1. **O1. Input and output have a schema, and the operation does not know the model's name.** The model is a layer at the entry point.
+2. **O2. Every call has a time limit and retries only transient errors.**
+3. **O3. A change of prompt or model requires a comparison on a set of cases.**
 
-## 11. Testy
+## 11. Tests
 
-| Warstwa | Co sprawdzić | Wzór w repo |
+| Layer | What to check | Model in the repo |
 | --- | --- | --- |
-| Zapytania | Wynik, brak rekordu, duplikat, zbyt długie pole | `packages/db/test/integration` |
-| Worker | Zły kształt nie otwiera bazy, połączenie się zamyka | `apps/react-app/test/worker.test.ts` |
-| Dostęp | Brak sesji, zła rola, dobra rola, cała paczka, każda procedura ma rolę | `references/szkielet-panelu.md` |
-| Atomy | Udany zapis odświeża listę, nieudany zostawia dane | `users-atoms.test.ts` |
-| Przeglądarka | Logowanie i jedna ścieżka na funkcję | Brak, dodaj ze szkieletem |
+| Queries | Result, missing record, duplicate, field too long | `packages/db/test/integration` |
+| Worker | A bad shape does not open the database, the connection closes | `apps/react-app/test/worker.test.ts` |
+| Access | No session, wrong role, right role, whole batch, every procedure has a role | `references/panel-skeleton.md` |
+| Atoms | A successful write refreshes the list, a failed one keeps the data | `apps/react-app/test/users-atoms.test.ts` |
+| Browser | Login and one path per feature | None, add it with the skeleton |
 
-1. **T1. Testy zapytań idą na prawdziwym Postgresie, każdy na własnej bazie.** Nie zastępuj go atrapą.
-2. **T2. Funkcja jest gotowa, gdy przechodzą kolejno:** `pnpm run build`, `pnpm run types`, `pnpm run --filter @repo/db db:check`, `pnpm test`. W świeżym klonie `types` przed `build` zgłasza błąd, bo nie ma jeszcze wygenerowanego drzewa tras.
+1. **T1. Query tests run against real Postgres, each on its own database.** Do not replace it with a fake.
+2. **T2. A feature is done when these pass in order:** `pnpm run lint`, `pnpm run build`, `pnpm run types`, `pnpm run db:check`, `pnpm test`, `pnpm run knip`. In a fresh clone `types` before `build` reports an error, because the route tree has not been generated yet.
 
-## 12. Cloudflare i środowisko lokalne
+## 12. Cloudflare and the local environment
 
-1. **C1. Używaj `cf` i `cloudflare.config.ts`,** nie `wrangler.jsonc`. Po zmianie bindingów uruchom `cf-typegen`.
-2. **C2. Panel z bindingiem do `api` wymaga dwóch serwerów i wspólnego rejestru.** W przypiętych wersjach `api` zapisuje się w innym katalogu niż ten, który czyta panel, i binding zwraca 503 „Worker not found". Ustaw obu tę samą zmienną `CLOUDFLARE_DEV_REGISTRY_PATH`.
-3. **C3. Sekrety nie trafiają do `cloudflare.config.ts` ani do repo.**
+1. **C1. Use `cf` and `cloudflare.config.ts`,** not `wrangler.jsonc`. After a change to the bindings run `cf-typegen`.
+2. **C2. A panel with a binding to `api` needs two servers and a shared registry.** If `api` registers in a different directory from the one the panel reads, the binding returns 503 "Worker not found". Set the same `CLOUDFLARE_DEV_REGISTRY_PATH` variable for both.
+3. **C3. Secrets go neither into `cloudflare.config.ts` nor into the repo.**
 
-## 13. Czemu ufać przy sprzeczności
+## 13. What to trust when sources disagree
 
-1. **S1. Wygrywa kod w `apps` i `packages` oraz źródła zainstalowane w `node_modules/effect`.**
-2. **S2. Zapytania to szablon SQL z Effect.** Drizzle służy tylko do tabel i migracji, więc nie pisz `db.select()`.
-3. **S3. Wiedza z pamięci o Effect bywa nieaktualna.** Moduły to `effect/http`, `effect/http-api`, `effect/rpc`, `effect/sql`, `effect/reactivity`, `effect/ai` i `effect/cli`, bez członu `unstable`.
+1. **S1. The code in `apps` and `packages` and the source installed in `node_modules/effect` win.**
+2. **S2. Queries are Effect's SQL template.** Drizzle is only for tables and migrations, so do not write `db.select()`.
+3. **S3. Remembered knowledge about Effect may be out of date.** The modules are `effect/http`, `effect/http-api`, `effect/rpc`, `effect/sql`, `effect/reactivity`, `effect/ai` and `effect/cli`, without an `unstable` segment.
 
-## 14. Najczęstsze pytania i gotowe odpowiedzi
+## 14. Common questions with ready answers
 
-| Pytanie | Odpowiedź | Reguły |
+| Question | Answer | Rules |
 | --- | --- | --- |
-| Jak panel sprawdza sesję założoną przez `apps/api`? | Jeden host, `/api/*` przez service binding, sesja sprawdzana w middleware RPC na tej samej bazie | P1, P2, P7 |
-| Czy czekać na decyzję o domenie? | Nie, domena jest wartością konfiguracji | P3, P4 |
-| Jak wymusić rolę w każdej procedurze? | Adnotacja w kontrakcie, domyślnie brak dostępu, test całej grupy | P7, P8, P9 |
-| Ekran logowania w szkielecie czy w osobnej funkcji? | Kod w szkielecie, kryteria odbiera funkcja | P12, P13 |
-| Skąd dane do testów w przeglądarce? | `db:seed` i logowanie prawdziwą ścieżką | P15, P16, P17 |
-| RPC czy API? | Nasz ekran: RPC. Ktokolwiek spoza repo: API | sekcja 4 |
-| Gdzie dać długie zadanie? | Osobny Worker z Durable Objects, ekran odpytuje o postęp | sekcja 4 |
-| Czy dodać nową bibliotekę? | Najpierw sprawdź moduły Effect i `packages`. Nową dodaj, gdy żaden nie pokrywa potrzeby | Z1 |
+| How does the panel check a session created by `apps/api`? | One host, `/api/*` through a service binding, the session checked in RPC middleware on the same database | P1, P2, P7 |
+| Should I wait for a decision about the domain? | No, the domain is a configuration value | P3, P4 |
+| How do I enforce a role on every procedure? | An annotation in the contract, no access by default, a test of the whole group | P7, P8, P9 |
+| Login screen in the skeleton or in a separate feature? | The code in the skeleton, the feature signs off the criteria | P12, P13 |
+| Where does data for browser tests come from? | `db:seed` and signing in through the real path | P15, P16, P17 |
+| RPC or API? | Our own screen: RPC. Anyone outside the repo: API | section 4 |
+| Where do I put a long task? | A separate Worker with Durable Objects, the screen polls for progress | section 4 |
+| Should I add a new library? | First check Effect's modules and `packages`. Add one when neither covers the need | Z1 |

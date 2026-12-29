@@ -5,8 +5,8 @@ Install workspace dependencies with `pnpm install` and start the
 Run these commands from the repo root in separate terminals.
 
 ```sh
-pnpm run --filter api dev
-pnpm run --filter mcp dev
+pnpm run dev:api
+pnpm run dev:mcp
 ```
 
 Both scripts run `cf dev`. The API connects to the docker-compose database
@@ -28,9 +28,10 @@ API owns database connections.
 
 ## Deployment
 
-Set `API_URL` in `apps/mcp/cloudflare.config.ts` to the deployed API origin,
-sign in once with `cf auth login`, then run `pnpm run --filter mcp deploy` from
-the repo root. The script runs `cf deploy`. The deployed configuration
+Bind a domain with `pnpm run init-project`, or set `API_URL` for the environment in
+`apps/mcp/cloudflare.config.ts` to the deployed API origin. Sign in once with
+`cf auth login`, then run `pnpm run deploy:staging:mcp` or
+`pnpm run deploy:production:mcp` from the repo root. The deployed configuration
 advertises `health` only. The dev script enables `get_user` for a loopback
 API origin. Exposing user tools remotely requires caller authentication and
 authorization at the API boundary.

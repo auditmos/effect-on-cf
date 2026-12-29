@@ -1,0 +1,32 @@
+# effect-on-cf
+
+> Monorepo: REST API, React app with an RPC Worker, MCP server and CLI, built on Effect v4 and Cloudflare Workers.
+
+## Start here
+
+- [README](README.md): Using the template, local development, deployment
+- [AGENTS.md](AGENTS.md): Commands, architecture, where code goes, checks before done
+- [Project rules](.agents/skills/effect-on-cf/SKILL.md): How to build a feature, login, roles and tests
+
+## Apps
+
+- [api](apps/api/AGENTS.md): REST API built with Effect HttpApi
+- [react-app](apps/react-app/AGENTS.md): React SPA and its RPC Worker
+- [mcp](apps/mcp/AGENTS.md): MCP Worker whose tools call the API
+- [cli](apps/cli/AGENTS.md): Bun CLI that calls the API
+
+## Packages
+
+- [domain](packages/domain/AGENTS.md): Schemas and typed errors
+- [contracts](packages/contracts/AGENTS.md): HTTP and RPC contracts
+- [db](packages/db/AGENTS.md): Drizzle schema, migrations and Effect SQL queries
+- [cloudflare](packages/cloudflare/AGENTS.md): Worker adapter and typed bindings
+- [ai](packages/ai/AGENTS.md): AI operations and evals
+- [ui](packages/ui/AGENTS.md): React controls and design tokens
+
+## Rules
+
+- [General](.claude/rules/general.md): What lint enforces, types, bug fix workflow
+- [Effect](.claude/rules/effect.md): Errors, services, connections, SQL
+- [Cloudflare deployment](.claude/rules/cloudflare-deployment.md): Environments, domains, secrets
+- [Atomic edits](.claude/rules/atomic-imports.md): Add a symbol in the same edit as its first use
