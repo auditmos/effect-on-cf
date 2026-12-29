@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { Schema as S } from "effect"
+import { Schema as S } from "effect";
 
 /**
  * Error when database connection fails.
@@ -13,7 +13,7 @@ import { Schema as S } from "effect"
  * HTTP Status: 503 Service Unavailable
  */
 export class DatabaseConnectionError extends S.TaggedError<DatabaseConnectionError>()(
-  "DatabaseConnectionError",
-  { message: S.String },
-  { httpApiStatus: 503 }
+	"DatabaseConnectionError",
+	{ message: S.String },
+	{ httpApiStatus: 503 },
 ) {}

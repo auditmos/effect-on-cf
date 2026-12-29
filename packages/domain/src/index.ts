@@ -5,5 +5,6 @@
  *
  * @module
  */
-export * from "./schemas"
-export * from "./errors"
+
+export * from "./errors";
+export * from "./schemas";

@@ -1,0 +1,5 @@
+language js
+
+`$promise.then($callback)` as $call where {
+	register_diagnostic(span=$call, message="Use `await` instead of a `.then()` chain.")
+}

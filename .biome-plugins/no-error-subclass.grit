@@ -1,0 +1,29 @@
+language js
+
+pattern error_class() {
+	or {
+		`Error`,
+		`TypeError`,
+		`RangeError`,
+		`SyntaxError`,
+		`ReferenceError`,
+		`EvalError`,
+		`URIError`,
+		`AggregateError`
+	}
+}
+
+`extends $base` as $heritage where {
+	$base <: or {
+		error_class(),
+		`$scope.$name` where {
+			$scope <: or {
+				`globalThis`,
+				`self`,
+				`window`
+			},
+			$name <: error_class()
+		}
+	},
+	register_diagnostic(span=$heritage, message="Declare an expected error with `Schema.TaggedError` in `@repo/domain`, so contracts can carry it.")
+}

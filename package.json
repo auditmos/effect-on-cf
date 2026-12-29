@@ -27,9 +27,13 @@
 		"deps": "taze -r",
 		"deps:update": "taze -r -w --no-node-version",
 		"deps:major": "taze -r major",
-		"deps:major:update": "taze -r major -w --no-node-version"
+		"deps:major:update": "taze -r major -w --no-node-version",
+		"lint": "biome check .",
+		"lint:fix": "biome check --write .",
+		"lint:ci": "biome ci ."
 	},
 	"devDependencies": {
+		"@biomejs/biome": "2.6.8",
 		"@types/bun": "1.5.0",
 		"@types/node": "^24.19.5",
 		"bun": "1.5.0",

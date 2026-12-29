@@ -5,12 +5,12 @@
  *
  * @module
  */
-import { HttpApi, HttpApiMiddleware } from "effect/http-api"
-import { HealthGroup, UsersGroup } from "./groups"
+import { HttpApi, HttpApiMiddleware } from "effect/http-api";
+import { HealthGroup, UsersGroup } from "./groups";
 
 /** All REST endpoints are served under `/api`. */
 export class WorkerApi extends HttpApi.make("WorkerApi")
-  .add(HealthGroup)
-  .add(UsersGroup)
-  .middleware(HttpApiMiddleware.ProblemDetails)
-  .prefix("/api") {}
+	.add(HealthGroup)
+	.add(UsersGroup)
+	.middleware(HttpApiMiddleware.ProblemDetails)
+	.prefix("/api") {}

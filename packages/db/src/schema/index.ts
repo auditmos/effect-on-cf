@@ -1,1 +1,1 @@
-export { users, type User, type NewUser } from "./users.js"
+export { type NewUser, type User, users } from "./users.js";

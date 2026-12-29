@@ -1,1 +1,1 @@
-export { createUserAtom, usersAtom } from "./users"
+export { createUserAtom, usersAtom } from "./users";

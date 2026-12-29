@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { Schema as S } from "effect"
+import { Schema as S } from "effect";
 
 /**
  * Error returned when a user creation fails.
@@ -13,12 +13,12 @@ import { Schema as S } from "effect"
  * HTTP Status: 400 Bad Request
  */
 export class UserCreationError extends S.TaggedError<UserCreationError>()(
-  "UserCreationError",
-  {
-    email: S.String,
-    name: S.String
-  },
-  { httpApiStatus: 400 }
+	"UserCreationError",
+	{
+		email: S.String,
+		name: S.String,
+	},
+	{ httpApiStatus: 400 },
 ) {}
 
 /**
@@ -27,10 +27,10 @@ export class UserCreationError extends S.TaggedError<UserCreationError>()(
  * HTTP Status: 404 Not Found
  */
 export class UserNotFoundError extends S.TaggedError<UserNotFoundError>()(
-  "UserNotFoundError",
-  {
-    id: S.Number,
-    message: S.String
-  },
-  { httpApiStatus: 404 }
+	"UserNotFoundError",
+	{
+		id: S.Number,
+		message: S.String,
+	},
+	{ httpApiStatus: 404 },
 ) {}

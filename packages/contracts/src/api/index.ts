@@ -5,6 +5,6 @@
  *
  * @module
  */
-export { WorkerApi } from "./api"
-export * from "./groups"
-export { ApiOriginSchema } from "./origin"
+export { WorkerApi } from "./api";
+export * from "./groups";
+export { ApiOriginSchema } from "./origin";

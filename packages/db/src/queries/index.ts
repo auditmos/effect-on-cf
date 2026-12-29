@@ -1,1 +1,1 @@
-export * as UserQueries from "./users.js"
+export * as UserQueries from "./users.js";

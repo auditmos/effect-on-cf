@@ -1,0 +1,34 @@
+language js
+
+pattern builtin_error() {
+	or {
+		`Error`,
+		`TypeError`,
+		`RangeError`,
+		`SyntaxError`,
+		`ReferenceError`,
+		`EvalError`,
+		`URIError`,
+		`AggregateError`
+	}
+}
+
+`throw $value` as $throw where {
+	$value <: or {
+		`new $class($...)`,
+		`$class($...)`,
+		`new $class`
+	},
+	$class <: or {
+		builtin_error(),
+		`$scope.$name` where {
+			$scope <: or {
+				`globalThis`,
+				`self`,
+				`window`
+			},
+			$name <: builtin_error()
+		}
+	},
+	register_diagnostic(span=$throw, message="Fail with a typed error (`Schema.TaggedError`), or `Effect.die` for a defect, instead of throwing `Error`.")
+}

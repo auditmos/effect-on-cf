@@ -4,13 +4,13 @@
  * @module
  */
 export {
-  // Response schemas
-  UserRpcSchema,
-  UsersListRpcSchema,
-  // Procedures
-  getUser,
-  listUsers,
-  createUser,
-  // Group
-  UsersRpc
-} from "./users"
+	createUser,
+	// Procedures
+	getUser,
+	listUsers,
+	// Response schemas
+	UserRpcSchema,
+	UsersListRpcSchema,
+	// Group
+	UsersRpc,
+} from "./users";

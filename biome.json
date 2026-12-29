@@ -1,0 +1,121 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
+	"formatter": {
+		"indentStyle": "tab",
+		"lineWidth": 100,
+		"attributePosition": "auto"
+	},
+	"javascript": {
+		"formatter": {
+			"quoteStyle": "double",
+			"trailingCommas": "all",
+			"semicolons": "always"
+		}
+	},
+	"css": {
+		"parser": {
+			"cssModules": true,
+			"tailwindDirectives": true
+		},
+		"formatter": {
+			"enabled": false
+		},
+		"linter": {
+			"enabled": false
+		}
+	},
+	"markdown": {
+		"formatter": {
+			"enabled": false
+		}
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"a11y": {
+				"useHtmlLang": "warn",
+				"noLabelWithoutControl": "warn",
+				"noRedundantRoles": "warn",
+				"useSemanticElements": "warn"
+			},
+			"complexity": {
+				"noExcessiveCognitiveComplexity": "warn"
+			},
+			"correctness": {
+				"noUnusedImports": "error",
+				"noUnusedVariables": "warn",
+				"noUnusedFunctionParameters": "warn",
+				"useImportExtensions": "off"
+			},
+			"style": {
+				"noDefaultExport": "off",
+				"useImportType": "error",
+				"useNodejsImportProtocol": "error",
+				"noNonNullAssertion": "warn"
+			},
+			"suspicious": {
+				"noExplicitAny": "error",
+				"noTsIgnore": "error",
+				"noConsole": "error"
+			}
+		}
+	},
+	"assist": {
+		"enabled": true,
+		"actions": {
+			"source": {
+				"organizeImports": "on"
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": ["scripts/**"],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noConsole": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["**/*.test.ts", "**/*.test.tsx"],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noConsole": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["**", "!packages/cloudflare/src/worker.ts"],
+			"plugins": ["./.biome-plugins/no-then-chains.grit"]
+		},
+		{
+			"includes": ["apps/*/src/**", "apps/*/worker/**", "packages/*/src/**", "!**/*.test.ts"],
+			"plugins": ["./.biome-plugins/no-raw-throw.grit", "./.biome-plugins/no-error-subclass.grit"]
+		}
+	],
+	"files": {
+		"includes": [
+			"**",
+			"!**/node_modules",
+			"!**/dist",
+			"!**/.cloudflare",
+			"!**/.wrangler",
+			"!**/coverage",
+			"!**/*.tsbuildinfo",
+			"!**/routeTree.gen.ts",
+			"!packages/db/migrations",
+			"!.claude/settings.json",
+			"!.claude/settings.local.json",
+			"!.claude/skills",
+			"!.agents",
+			"!.codex",
+			"!skills-lock.json"
+		]
+	}
+}

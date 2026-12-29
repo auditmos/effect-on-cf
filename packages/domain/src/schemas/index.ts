@@ -3,4 +3,4 @@
  *
  * @module
  */
-export { CreateUserSchema, UserIdSchema, type CreateUser } from "./user"
+export { type CreateUser, CreateUserSchema, UserIdSchema } from "./user";
