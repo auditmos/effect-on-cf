@@ -2,6 +2,17 @@
 
 Guidance for coding agents working in this repository.
 
+## This repository is a template
+
+auditmos/effect-on-cf is a GitHub template that new projects start from. It is not an application. While `origin` points to it:
+
+- **Never deploy it, and never recommend, offer or plan a deployment**, to staging or production, not even as a next step or as an untested item. The deploy scripts and environments are for the projects made from it.
+- Keep the placeholder names, domains and resource IDs. Never ask for real ones, or for secrets.
+- Never run `init-project` in this checkout, because it renames the template. Test it in a temporary copy.
+- Judge a change by what every new project will inherit, and verify it with the local checks and CI.
+
+In a project made from the template, `origin` is another repository: ignore this section, or delete it.
+
 ## Start here
 
 Read the [project rules](.agents/skills/effect-on-cf/SKILL.md) before you add a
