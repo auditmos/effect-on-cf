@@ -10,11 +10,11 @@ The REST API serves the `WorkerApi` contract from `@repo/contracts/api`.
 ## Commands
 
 ```bash
-bun run dev        # Run locally with cf dev
-bun run check      # Type-check the app and its tests
-bun test       # Test the Worker entry and database scope
-bun run cf-typegen # Regenerate Env types from cloudflare.config.ts
-bun run deploy     # Build and deploy with cf deploy
+pnpm run dev        # Run locally with cf dev
+pnpm run types      # Type-check the app and its tests
+pnpm test       # Test the Worker entry and database scope
+pnpm run cf-typegen # Regenerate Env types from cloudflare.config.ts
+pnpm run deploy     # Build and deploy with cf deploy
 ```
 
 Bindings and vars live in `cloudflare.config.ts`. For local Postgres, start the

@@ -11,8 +11,9 @@ to use, how to build login and roles, and what to test.
 
 ## Effect v4
 
-The root `package.json` pins Bun 1.5.0 and Effect 4.1.5. The Cloudflare
-CLI (`cf`) and the dev servers it starts use Node.js.
+`pnpm-workspace.yaml` pins Effect 4.1.5 in its catalog. pnpm is the package
+manager. Bun 1.5.0, a dev dependency, runs the tests and the CLI. The Cloudflare
+CLI (`cf`) and everything else use the Node.js version in `.node-version`.
 Check the installed declarations and source in `node_modules/effect` for the
 exact version in use.
 
@@ -20,24 +21,24 @@ exact version in use.
 
 ```bash
 # Root commands
-bun install          # Install dependencies
-bun run build            # Build packages and apps in dependency order
-bun run check            # Type check all packages/apps (runs per-package)
-bun test                 # Run the workspace tests with Docker running
-bun run test:db          # Run the isolated PostgreSQL tests
+pnpm install          # Install dependencies
+pnpm run build            # Build packages and apps in dependency order
+pnpm run types            # Type check all packages/apps (runs per-package)
+pnpm test                 # Run the workspace tests with Docker running
+pnpm run test:db          # Run the isolated PostgreSQL tests
 
 # App development (run from app directory)
 cd apps/api
-bun run dev              # Start local dev server (cf dev)
-bun run build            # Type check, then build Build Output (cf build)
-bun run deploy           # Deploy to Cloudflare (cf deploy)
-bun run cf-typegen       # Regenerate Env types (cf workers types)
+pnpm run dev              # Start local dev server (cf dev)
+pnpm run build            # Type check, then build Build Output (cf build)
+pnpm run deploy           # Deploy to Cloudflare (cf deploy)
+pnpm run cf-typegen       # Regenerate Env types (cf workers types)
 
 # Database operations (run from packages/db)
 cd packages/db
-bun run db:generate --name=describe_the_change   # Generate migrations
-bun run db:check                                 # Check migration history
-DATABASE_URL=postgres://... bun run db:migrate   # Run migrations
+pnpm run db:generate --name=describe_the_change   # Generate migrations
+pnpm run db:check                                 # Check migration history
+DATABASE_URL=postgres://... pnpm run db:migrate   # Run migrations
 ```
 
 ## Architecture
@@ -89,7 +90,7 @@ The Workers use the [Cloudflare CLI](https://developers.cloudflare.com/cf/)
   There is no `wrangler.jsonc`, and Wrangler commands do not read
   `cloudflare.config.ts`.
 - `cf workers types` writes the global `Env` and runtime types to
-  `.cloudflare/types/index.d.ts`. `cf dev`, `cf build` and each app's `check`
+  `.cloudflare/types/index.d.ts`. `cf dev`, `cf build` and each app's `types`
   script regenerate it. `.cloudflare/` is ignored by Git.
 - `api` and `mcp` build with Wrangler's bundler, which `cf` runs from the app's
   own `node_modules`. `react-app` builds with `@cloudflare/vite-plugin` 2.

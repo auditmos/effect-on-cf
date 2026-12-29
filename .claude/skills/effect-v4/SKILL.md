@@ -10,14 +10,14 @@ description: >-
 
 # Effect v4 source reference
 
-The root `package.json` catalog pins the Effect version. The installed package is
+The `pnpm-workspace.yaml` catalog pins the Effect version. The installed package is
 the authoritative reference: it ships its TypeScript source, declarations and
 examples. Read it instead of guessing or trusting web search.
 
 ## Golden rule
 
 **Don't assume, read the source.** If you are not certain of the current shape of
-an Effect API, look it up in `node_modules/effect` first. Run `bun install` if the
+an Effect API, look it up in `node_modules/effect` first. Run `pnpm install` if the
 folder is missing.
 
 ## Where things live
@@ -51,7 +51,7 @@ an old beta and does not resolve.
 ## Hard rules
 
 - Never edit files in `node_modules/effect`.
-- Change the version only in the root `package.json` catalog, and keep `effect` and
+- Change the version only in the `pnpm-workspace.yaml` catalog, and keep `effect` and
   every `@effect/*` package on the same version.
 
 ## Patterns that differ from v3

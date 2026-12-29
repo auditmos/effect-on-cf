@@ -1,43 +1,43 @@
 {
-  "name": "react-app",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "dev": "cf dev --port 3001",
-    "build": "cf build",
-    "preview": "vite preview",
-    "test": "bun test",
-    "check": "bun run cf-typegen && bun --bun tsc --noEmit",
-    "deploy": "cf deploy",
-    "cf-typegen": "cf workers types"
-  },
-  "dependencies": {
-    "@effect/atom-react": "catalog:",
-    "@tailwindcss/vite": "^4.3.5",
-    "@tanstack/react-router": "^1.150.0",
-    "@tanstack/react-router-devtools": "^1.150.0",
-    "@repo/cloudflare": "workspace:*",
-    "@repo/contracts": "workspace:*",
-    "@repo/db": "workspace:*",
-    "@repo/domain": "workspace:*",
-    "@repo/ui": "workspace:*",
-    "@ui-sdk/core": "catalog:",
-    "effect": "catalog:",
-    "react": "^19.2.3",
-    "react-dom": "^19.2.3",
-    "scheduler": "^0.27.0",
-    "tailwindcss": "^4.3.5",
-    "vite-tsconfig-paths": "^5.1.4"
-  },
-  "devDependencies": {
-    "@cloudflare/vite-plugin": "^2.0.1",
-    "@cloudflare/workers-types": "^4.20241127.0",
-    "@tanstack/router-plugin": "^1.150.0",
-    "@types/react": "catalog:",
-    "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^4.7.0",
-    "cf": "catalog:",
-    "typescript": "^5.9.3",
-    "vite": "7.1.2"
-  }
+	"name": "react-app",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "cf dev --port 3001",
+		"build": "cf build",
+		"preview": "vite preview",
+		"test": "bun test",
+		"types": "pnpm run cf-typegen && tsc --noEmit",
+		"deploy": "cf deploy",
+		"cf-typegen": "cf workers types"
+	},
+	"dependencies": {
+		"@effect/atom-react": "catalog:",
+		"@tailwindcss/vite": "^4.3.5",
+		"@tanstack/react-router": "^1.150.0",
+		"@tanstack/react-router-devtools": "^1.150.0",
+		"@repo/cloudflare": "workspace:*",
+		"@repo/contracts": "workspace:*",
+		"@repo/db": "workspace:*",
+		"@repo/domain": "workspace:*",
+		"@repo/ui": "workspace:*",
+		"@ui-sdk/core": "catalog:",
+		"effect": "catalog:",
+		"react": "^19.2.3",
+		"react-dom": "^19.2.3",
+		"scheduler": "^0.27.0",
+		"tailwindcss": "^4.3.5",
+		"vite-tsconfig-paths": "^5.1.4"
+	},
+	"devDependencies": {
+		"@cloudflare/vite-plugin": "^2.0.1",
+		"@cloudflare/workers-types": "^4.20241127.0",
+		"@tanstack/router-plugin": "^1.150.0",
+		"@types/react": "catalog:",
+		"@types/react-dom": "^19.2.3",
+		"@vitejs/plugin-react": "^4.7.0",
+		"cf": "catalog:",
+		"typescript": "^5.9.3",
+		"vite": "7.1.2"
+	}
 }

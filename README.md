@@ -21,25 +21,25 @@ and coding agents alike.
 
 ## Quick start
 
-Use Bun 1.5.0, pinned in `package.json`. The Workers run, build, and deploy
-with the [Cloudflare CLI](https://developers.cloudflare.com/cf/) (`cf`), which
-needs Node.js 22.23+, 24.22+, or 26.12+ (see [Cloudflare CLI](#cloudflare-cli)).
+Use pnpm 12, pinned in `package.json`, and the Node.js version in
+[.node-version](.node-version). `pnpm install` also installs Bun 1.5.0, which
+runs the tests and the CLI.
 The tests need Docker.
 
 ```bash
-bun install      # Install dependencies
-bun run build    # Build packages and apps
-bun run check    # Type check
-bun test         # Run all tests (Docker running)
+pnpm install      # Install dependencies
+pnpm run build    # Build packages and apps
+pnpm run types    # Type check
+pnpm test         # Run all tests (Docker running)
 ```
 
 Then start the app you're working on (see [Local development](#local-development)):
 
 ```bash
-bun run --filter api dev         # REST API on http://127.0.0.1:8787
-bun run --filter react-app dev   # React app + RPC Worker on http://localhost:3001
-bun run --filter mcp dev         # MCP Worker on http://127.0.0.1:8788/mcp
-bun apps/cli/src/index.ts --help # CLI
+pnpm run --filter api dev         # REST API on http://127.0.0.1:8787
+pnpm run --filter react-app dev   # React app + RPC Worker on http://localhost:3001
+pnpm run --filter mcp dev         # MCP Worker on http://127.0.0.1:8788/mcp
+pnpm exec bun apps/cli/src/index.ts --help # CLI
 ```
 
 ## Architecture
@@ -113,8 +113,8 @@ domain schemas, and requests go through the shared HTTP contract.
 
 ```bash
 export API_URL=http://localhost:8787
-bun apps/cli/src/index.ts users list --json
-bun apps/cli/src/index.ts users create --email ada@example.com --name Ada
+pnpm exec bun apps/cli/src/index.ts users list --json
+pnpm exec bun apps/cli/src/index.ts users create --email ada@example.com --name Ada
 ```
 
 See the [CLI guide](apps/cli/README.md) for commands, exit codes, and tests.
@@ -205,7 +205,7 @@ Start Postgres and apply the migrations:
 ```bash
 cd packages/db
 docker compose up -d --wait
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/effect_worker bun run db:migrate
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/effect_worker pnpm run db:migrate
 ```
 
 `cf dev` connects the api and react-app Hyperdrive bindings to this database
@@ -216,7 +216,7 @@ database, export an override whose suffix matches the binding name:
 export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="postgres://user:pass@host:5432/db"
 ```
 
-Deploy an app from the repo root with `bun run --filter <app> deploy` (api,
+Deploy an app from the repo root with `pnpm run --filter <app> deploy` (api,
 react-app, or mcp), which runs `cf deploy`. Set your Hyperdrive ID in each
 `cloudflare.config.ts` first, and `API_URL` for mcp. Sign in once with
 `cf auth login`, or set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in CI.
@@ -255,7 +255,7 @@ The app scripts call `cf`, which each Worker app pins from the root catalog:
 
 - api and mcp build with Wrangler's bundler, which `cf` runs from the app's own
   `node_modules`. react-app builds with Vite and the Cloudflare Vite plugin 2.
-- `.cloudflare/` is generated and ignored by Git. Each app's `check` script
+- `.cloudflare/` is generated and ignored by Git. Each app's `types` script
   regenerates the types before running `tsc`.
 - `cf` does not run on Bun. The scripts start it with Node.js, so never call it
   through `bun --bun`.
@@ -294,12 +294,12 @@ effect-worker-mono/
 
 | Command | Description |
 | --- | --- |
-| `bun run build` | Build packages and apps |
-| `bun run check` | Type check every package and app |
-| `bun test` | Run all tests (Docker running) |
-| `bun run test:db` | Run the PostgreSQL suite |
-| `bun run coverage` | Generate a coverage report |
-| `bun run clean` | Remove package `dist` folders |
+| `pnpm run build` | Build packages and apps |
+| `pnpm run types` | Type check every package and app |
+| `pnpm test` | Run all tests (Docker running) |
+| `pnpm run test:db` | Run the PostgreSQL suite |
+| `pnpm run test:coverage` | Generate a coverage report |
+| `pnpm run clean` | Remove package `dist` folders |
 
 GitHub Actions runs the build, type check, migration check, and tests on every
 push and pull request to `main`.
@@ -323,7 +323,7 @@ real source: the installed `node_modules/effect` is the exact version in use.
 | MCP and AI | `effect/ai`, `@effect/ai-openai` (evals) |
 | UI | React 19, Vite, TanStack Router, Tailwind, UI SDK, `@effect/atom-react` |
 | Database | PostgreSQL via `@effect/sql-pg` and Hyperdrive; Drizzle ORM `0.45.4` schema, Drizzle Kit `0.31.11` migrations |
-| Build and test | Bun workspaces, TypeScript, Bun test |
+| Build and test | pnpm workspaces, TypeScript, Bun test |
 | Deployment | Cloudflare CLI (`cf`) |
 
 ## License

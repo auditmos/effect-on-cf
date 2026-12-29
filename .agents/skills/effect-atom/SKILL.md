@@ -8,7 +8,7 @@ description: Implement or review Effect Atom in this repository's React app. Use
 Start with the app entry, RPC client, and users atoms in `apps/react-app/src/main.tsx`,
 `apps/react-app/src/atoms/rpc.ts`, and `apps/react-app/src/atoms/users.ts`.
 Check the installed `effect` and `@effect/atom-react` source for the versions
-pinned in the root Bun catalog. Use `effect/reactivity` for atom definitions and
+pinned in the catalog in `pnpm-workspace.yaml`. Use `effect/reactivity` for atom definitions and
 `@effect/atom-react` for React hooks.
 
 ## State and ownership
@@ -41,5 +41,5 @@ pinned in the root Bun catalog. Use `effect/reactivity` for atom definitions and
 Use a fresh `AtomRegistry` for atom tests and dispose it when the test ends.
 Check that a successful write refreshes mounted queries and a failed write
 preserves their data. See `apps/react-app/test/users-atoms.test.ts`.
-Run `bun test apps/react-app/test` and
-`bun run --filter react-app check` from the repository root.
+Run `pnpm exec bun test apps/react-app/test` and
+`pnpm run --filter react-app types` from the repository root.

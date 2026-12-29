@@ -1,12 +1,12 @@
 # MCP Worker
 
-Install workspace dependencies with `bun install` and start the
+Install workspace dependencies with `pnpm install` and start the
 [local Postgres database](../../packages/db/README.md#change-the-schema).
 Run these commands from the repo root in separate terminals.
 
 ```sh
-bun run --filter api dev
-bun run --filter mcp dev
+pnpm run --filter api dev
+pnpm run --filter mcp dev
 ```
 
 Both scripts run `cf dev`. The API connects to the docker-compose database
@@ -29,7 +29,7 @@ API owns database connections.
 ## Deployment
 
 Set `API_URL` in `apps/mcp/cloudflare.config.ts` to the deployed API origin,
-sign in once with `cf auth login`, then run `bun run --filter mcp deploy` from
+sign in once with `cf auth login`, then run `pnpm run --filter mcp deploy` from
 the repo root. The script runs `cf deploy`. The deployed configuration
 advertises `health` only. The dev script enables `get_user` for a loopback
 API origin. Exposing user tools remotely requires caller authentication and
@@ -38,9 +38,9 @@ authorization at the API boundary.
 ## Tests
 
 ```sh
-bun test apps/mcp/test
-bun run --filter mcp check
-bun run --filter mcp build
+pnpm exec bun test apps/mcp/test
+pnpm run --filter mcp types
+pnpm run --filter mcp build
 ```
 
 The protocol tests use Effect's in-memory `McpTest` client and a fake API.

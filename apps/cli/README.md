@@ -1,15 +1,15 @@
 # CLI
 
-From the workspace root, run `bun install` and start the [API](../../README.md#api).
+From the workspace root, run `pnpm install` and start the [API](../../README.md#api).
 Set `API_URL` to the API origin. `--api-url` overrides it. The shared contract
 adds the `/api` prefix.
 
 ```sh
 export API_URL=http://localhost:8787
-bun apps/cli/src/index.ts health
-bun apps/cli/src/index.ts users list --json
-bun apps/cli/src/index.ts users get 42
-bun apps/cli/src/index.ts users create --email ada@example.com --name Ada
+pnpm exec bun apps/cli/src/index.ts health
+pnpm exec bun apps/cli/src/index.ts users list --json
+pnpm exec bun apps/cli/src/index.ts users get 42
+pnpm exec bun apps/cli/src/index.ts users create --email ada@example.com --name Ada
 ```
 
 `--help`, `--version`, and shell completions work offline. `--json` prints one
@@ -32,8 +32,8 @@ Put the command in `src/commands/`. Reuse domain schemas for arguments and
 flags and call the generated `WorkerApi` client through `src/services/api.ts`.
 Use the endpoint's response schema for JSON output.
 
-Run `bun test apps/cli/test` to exercise parsing, request and response codecs,
+Run `pnpm exec bun test apps/cli/test` to exercise parsing, request and response codecs,
 retries, and deadlines with a fake transport. The suite also launches the CLI
 as a subprocess to check output streams and exit codes. Run
-`bun run --filter @repo/cli check` for types and
-`bun run --filter @repo/cli build` to create `dist/cli.js` for Bun.
+`pnpm run --filter @repo/cli types` for types and
+`pnpm run --filter @repo/cli build` to create `dist/cli.js` for Bun.

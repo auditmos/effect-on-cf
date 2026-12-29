@@ -34,8 +34,8 @@ that connection with the request scope.
 From `packages/db`, edit the table, then generate and inspect the migration.
 
 ```bash
-bun run db:generate --name=describe_the_change
-bun run db:check
+pnpm run db:generate --name=describe_the_change
+pnpm run db:check
 ```
 
 Commit the SQL and metadata together. The initial migration keeps its original
@@ -46,21 +46,21 @@ From the same directory, start and migrate a local development database.
 
 ```bash
 docker compose up -d --wait
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/effect_worker bun run db:migrate
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/effect_worker pnpm run db:migrate
 ```
 
-From `apps/api` or `apps/react-app`, `bun run dev` starts `cf dev`, which
+From `apps/api` or `apps/react-app`, `pnpm run dev` starts `cf dev`, which
 connects Hyperdrive to this database through `dev.connectionString` in
 `cloudflare.config.ts`. To use another database, set the override in your shell.
 
 ```bash
-CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://user:pass@host:5432/db bun run dev
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://user:pass@host:5432/db pnpm run dev
 ```
 
 ## Test a query
 
-From the repository root with Docker running, use `bun install` followed by
-`bun run test:db`. `bun test` also runs the suite. The tests start one
+From the repository root with Docker running, use `pnpm install` followed by
+`pnpm run test:db`. `pnpm test` also runs the suite. The tests start one
 disposable PostgreSQL 17 container on an available local port, apply the
 checked-in migrations, and clone a clean database per test.
 

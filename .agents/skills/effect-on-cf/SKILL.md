@@ -42,7 +42,7 @@ Kolejność jest stała. Nie zaczynaj od ekranu.
 3. Kontrakt: wejście, wynik, błędy, dozwolone role.
 4. Handler i podpięcie grupy w `runtime.ts`.
 5. Atom i ekran albo komenda, albo narzędzie MCP.
-6. Test na granicy Workera, potem `build`, `check`, `test`.
+6. Test na granicy Workera, potem `build`, `types`, `test`.
 
 ## 4. Który interfejs wybrać
 
@@ -149,7 +149,7 @@ export const UsersRpc = RpcGroup.make(getUser, listUsers, createUser)
 | Przeglądarka | Logowanie i jedna ścieżka na funkcję | Brak, dodaj ze szkieletem |
 
 1. **T1. Testy zapytań idą na prawdziwym Postgresie, każdy na własnej bazie.** Nie zastępuj go atrapą.
-2. **T2. Funkcja jest gotowa, gdy przechodzą kolejno:** `bun run build`, `bun run check`, `bun run --filter @repo/db db:check`, `bun test`. W świeżym klonie `check` przed `build` zgłasza błąd, bo nie ma jeszcze wygenerowanego drzewa tras.
+2. **T2. Funkcja jest gotowa, gdy przechodzą kolejno:** `pnpm run build`, `pnpm run types`, `pnpm run --filter @repo/db db:check`, `pnpm test`. W świeżym klonie `types` przed `build` zgłasza błąd, bo nie ma jeszcze wygenerowanego drzewa tras.
 
 ## 12. Cloudflare i środowisko lokalne
 

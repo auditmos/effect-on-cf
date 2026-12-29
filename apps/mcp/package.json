@@ -1,25 +1,25 @@
 {
-  "name": "mcp",
-  "version": "0.1.0",
-  "type": "module",
-  "private": true,
-  "scripts": {
-    "dev": "cf dev --ip 127.0.0.1 --port 8788 --var LOCAL_USER_TOOLS:true",
-    "deploy": "cf deploy",
-    "cf-typegen": "cf workers types",
-    "build": "bun run check && cf build",
-    "check": "bun run cf-typegen && bun --bun tsc --noEmit",
-    "test": "bun test"
-  },
-  "dependencies": {
-    "@repo/cloudflare": "workspace:^",
-    "@repo/contracts": "workspace:^",
-    "@repo/domain": "workspace:^",
-    "effect": "catalog:"
-  },
-  "devDependencies": {
-    "@cloudflare/workers-types": "^4.20241127.0",
-    "cf": "catalog:",
-    "wrangler": "catalog:"
-  }
+	"name": "mcp",
+	"version": "0.1.0",
+	"type": "module",
+	"private": true,
+	"scripts": {
+		"dev": "cf dev --ip 127.0.0.1 --port 8788 --var LOCAL_USER_TOOLS:true",
+		"deploy": "cf deploy",
+		"cf-typegen": "cf workers types",
+		"build": "pnpm run types && cf build",
+		"types": "pnpm run cf-typegen && tsc --noEmit",
+		"test": "bun test"
+	},
+	"dependencies": {
+		"@repo/cloudflare": "workspace:*",
+		"@repo/contracts": "workspace:*",
+		"@repo/domain": "workspace:*",
+		"effect": "catalog:"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "^4.20241127.0",
+		"cf": "catalog:",
+		"wrangler": "catalog:"
+	}
 }

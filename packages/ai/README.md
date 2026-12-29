@@ -8,9 +8,9 @@ draft body.
 Run the example, tests, and prompt comparison from the repo root.
 
 ```sh
-bun run --filter @repo/ai example
-bun test packages/ai/test
-bun run --filter @repo/ai eval --baseline v1 --candidate v2
+pnpm run --filter @repo/ai example
+pnpm exec bun test packages/ai/test
+pnpm run --filter @repo/ai eval --baseline v1 --candidate v2
 ```
 
 The example and the default eval use deterministic fixtures and require
@@ -19,7 +19,7 @@ To measure model quality, export `OPENAI_API_KEY` and set `OPENAI_MODEL` to an
 OpenAI model ID that supports structured outputs.
 
 ```sh
-bun run --filter @repo/ai eval --baseline v1 --candidate v2 --model "$OPENAI_MODEL"
+pnpm run --filter @repo/ai eval --baseline v1 --candidate v2 --model "$OPENAI_MODEL"
 ```
 
 ## Add an operation
@@ -48,5 +48,5 @@ call fails or a passing baseline criterion regresses. Reports include
 the generated drafts, so use synthetic or approved eval inputs.
 
 ```sh
-bun packages/ai/evals/run.ts --baseline v1 --candidate v2 > email-eval.json
+pnpm exec bun packages/ai/evals/run.ts --baseline v1 --candidate v2 > email-eval.json
 ```

@@ -1,38 +1,40 @@
 {
-  "private": true,
-  "type": "module",
-  "packageManager": "bun@1.5.0",
-  "workspaces": {
-    "packages": [
-      "packages/*",
-      "apps/*"
-    ],
-    "catalog": {
-      "@effect/ai-openai": "4.1.5",
-      "@effect/atom-react": "4.1.5",
-      "@effect/platform-bun": "4.1.5",
-      "@effect/sql-pg": "4.1.5",
-      "@types/react": "~19.2.10",
-      "@ui-sdk/core": "0.1.0-beta.16",
-      "@ui-sdk/react": "0.1.0-beta.16",
-      "cf": "1.0.0",
-      "effect": "4.1.5",
-      "wrangler": "4.172.1"
-    }
-  },
-  "scripts": {
-    "build": "bun run --filter '*' build",
-    "check": "bun run --filter '*' check",
-    "clean": "bun run --filter '@repo/*' clean",
-    "test": "bun test",
-    "test:db": "bun test packages/db/test",
-    "coverage": "bun test --coverage"
-  },
-  "devDependencies": {
-    "@types/bun": "1.5.0",
-    "@types/node": "^22.8.5",
-    "effect": "catalog:",
-    "pkg-pr-new": "0.0.94",
-    "typescript": "^5.6.3"
-  }
+	"name": "effect-on-cf",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"license": "MIT",
+	"packageManager": "pnpm@12.31.0",
+	"engines": {
+		"node": ">=24.18.0"
+	},
+	"scripts": {
+		"dev": "pnpm run --parallel --filter api --filter react-app dev",
+		"dev:api": "pnpm run --filter api dev",
+		"dev:react-app": "pnpm run --filter react-app dev",
+		"dev:mcp": "pnpm run --filter mcp dev",
+		"build": "pnpm -r run build",
+		"types": "pnpm -r run types",
+		"clean": "pnpm -r run clean",
+		"test": "bun test",
+		"test:watch": "bun test --watch",
+		"test:coverage": "bun test --coverage",
+		"test:db": "bun test packages/db/test",
+		"db:generate": "pnpm run --filter @repo/db db:generate",
+		"db:check": "pnpm run --filter @repo/db db:check",
+		"db:migrate": "pnpm run --filter @repo/db db:migrate",
+		"db:studio": "pnpm run --filter @repo/db db:studio",
+		"deps": "taze -r",
+		"deps:update": "taze -r -w --no-node-version",
+		"deps:major": "taze -r major",
+		"deps:major:update": "taze -r major -w --no-node-version"
+	},
+	"devDependencies": {
+		"@types/bun": "1.5.0",
+		"@types/node": "^24.19.5",
+		"bun": "1.5.0",
+		"effect": "catalog:",
+		"taze": "^21.4.0",
+		"typescript": "^5.9.3"
+	}
 }
