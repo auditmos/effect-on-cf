@@ -51,8 +51,6 @@ an old beta and does not resolve.
 ## Hard rules
 
 - Never edit files in `node_modules/effect`.
-- `repos/effect` is an older vendored snapshot, kept for history. Do not read it as
-  a reference, import from it, or copy its files into `packages/` or `apps/`.
 - Change the version only in the root `package.json` catalog, and keep `effect` and
   every `@effect/*` package on the same version.
 

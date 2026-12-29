@@ -14,7 +14,7 @@ to use, how to build login and roles, and what to test.
 The root `package.json` pins Bun 1.5.0 and Effect 4.1.5. The Cloudflare
 CLI (`cf`) and the dev servers it starts use Node.js.
 Check the installed declarations and source in `node_modules/effect` for the
-exact version in use. The older snapshot in `repos/effect` is historical.
+exact version in use.
 
 ## Commands
 

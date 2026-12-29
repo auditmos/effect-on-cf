@@ -159,7 +159,7 @@ export const UsersRpc = RpcGroup.make(getUser, listUsers, createUser)
 
 ## 13. Czemu ufać przy sprzeczności
 
-1. **S1. Wygrywa kod w `apps` i `packages` oraz źródła zainstalowane w `node_modules/effect`.** `repos/effect` to stara migawka: nie wzoruj się na niej.
+1. **S1. Wygrywa kod w `apps` i `packages` oraz źródła zainstalowane w `node_modules/effect`.**
 2. **S2. Zapytania to szablon SQL z Effect.** Drizzle służy tylko do tabel i migracji, więc nie pisz `db.select()`.
 3. **S3. Wiedza z pamięci o Effect bywa nieaktualna.** Moduły to `effect/http`, `effect/http-api`, `effect/rpc`, `effect/sql`, `effect/reactivity`, `effect/ai` i `effect/cli`, bez członu `unstable`.
 

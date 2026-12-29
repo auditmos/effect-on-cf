@@ -287,8 +287,7 @@ effect-worker-mono/
 │   ├── ai/                   # AI operations, examples, and evals
 │   └── ui/                   # React controls and design tokens
 ├── .agents/skills/           # Agent skills: effect-atom, ui-sdk
-├── .claude/skills/           # Agent skill: effect-v4
-└── repos/effect/             # Vendored Effect source, for reference
+└── .claude/skills/           # Agent skill: effect-v4
 ```
 
 ## Scripts
@@ -310,8 +309,7 @@ push and pull request to `main`.
 [AGENTS.md](AGENTS.md) covers the commands, the package layout, where new
 code goes, and which skill to follow for Effect Atom and UI SDK work. Effect
 v4's web docs lag behind the code, so the effect-v4 skill points agents at
-real source: the installed `node_modules/effect` is the exact version in use,
-and `repos/effect` is an older vendored snapshot.
+real source: the installed `node_modules/effect` is the exact version in use.
 
 ## Tech stack
 
