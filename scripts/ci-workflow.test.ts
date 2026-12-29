@@ -69,6 +69,19 @@ describe("release workflow", () => {
 	});
 });
 
+describe("deps-update workflow", () => {
+	// The bump installs releases nobody has reviewed, and their install scripts run.
+	it("gives the job that installs packages no token that can write", () => {
+		const [bump = "", openPr = ""] = workflow("deps-update.yml").split(/^ {2}open-pr:$/m);
+		expect(bump).toMatch(/^permissions:\n {2}contents: read$/m);
+		expect(bump).toContain("persist-credentials: false");
+		expect(bump).not.toMatch(/^\s*[\w-]+:\s*write/m);
+		expect(bump).not.toContain("secrets.");
+		expect(openPr).toMatch(/^ {6}contents: write$/m);
+		expect(openPr).not.toMatch(/uses: (pnpm\/|actions\/setup-node)|run: (pnpm|npm|npx|node)\b/);
+	});
+});
+
 describe("every workflow", () => {
 	it.each(FILES)("%s takes Node.js from .node-version", (file) => {
 		const body = workflow(file);
