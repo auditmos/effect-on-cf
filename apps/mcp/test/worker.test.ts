@@ -47,6 +47,8 @@ test("serves tool discovery and concurrent calls through cf dev", async () => {
 				"node",
 				"node_modules/cf/bin/cf",
 				"dev",
+				"--mode",
+				"dev",
 				"--ip",
 				"127.0.0.1",
 				"--port",

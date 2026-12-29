@@ -1,29 +1,76 @@
 import { bindings, defineConfig } from "cf/config";
 
-export default defineConfig({
-	worker: {
-		name: "react-app",
-		compatibilityDate: "2026-12-07",
-		compatibilityFlags: ["nodejs_compat"],
-		entrypoint: "./worker/index.ts",
-		assets: {
-			notFoundHandling: "single-page-application",
-			// Route RPC requests to the Worker; everything else is served as a static
-			// asset (with SPA fallback). Lets the SPA and the Effect RPC server share one
-			// origin, so the client calls the relative path `/rpc`. Both the bare path
-			// and the trailing-slash form (what the RPC client actually posts to) route
-			// to the Worker.
-			runWorkerFirst: ["/rpc", "/rpc/"],
-		},
-		env: {
-			// Hyperdrive — Postgres connection pooling for the RPC worker. `cf dev`
-			// connects to the packages/db docker-compose database; set
-			// CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE (shell or .env)
-			// to override it.
-			HYPERDRIVE: bindings.hyperdrive({
-				id: "your-hyperdrive-id",
-				dev: { connectionString: "postgres://postgres:postgres@localhost:5432/effect_worker" },
-			}),
-		},
+/** Set by `pnpm run init-project`, which looks for this exact line. */
+const projectName = "effect-on-cf";
+
+/** What every environment has in common. */
+const shared = {
+	compatibilityDate: "2026-12-07",
+	compatibilityFlags: ["nodejs_compat"],
+	entrypoint: "./worker/index.ts",
+	assets: {
+		notFoundHandling: "single-page-application" as const,
+		// The Worker answers RPC requests; everything else is a static asset with SPA
+		// fallback. One origin for both lets the client call the relative path `/rpc`.
+		// The RPC client posts to the trailing-slash form.
+		runWorkerFirst: ["/rpc", "/rpc/"],
 	},
+	observability: {
+		// Every event while traffic is low. Lower the rate once volume gets expensive.
+		logs: { enabled: true, headSamplingRate: 1 },
+		traces: { enabled: true, headSamplingRate: 0.01 },
+	},
+};
+
+/**
+ * One complete configuration per environment, chosen with `--mode`. cf's API
+ * commands load this file without a mode, so that means `dev` as well.
+ */
+export default defineConfig(({ mode }) => {
+	switch (mode) {
+		case undefined:
+		case "dev":
+			return {
+				worker: {
+					...shared,
+					name: `${projectName}-react-app-dev`,
+					env: {
+						HYPERDRIVE: bindings.hyperdrive({
+							id: "your-dev-hyperdrive-id",
+							// The packages/db docker-compose database. Set
+							// CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE to override it.
+							dev: {
+								connectionString: "postgres://postgres:postgres@localhost:5432/effect_worker",
+							},
+						}),
+					},
+				},
+			};
+		case "staging":
+			return {
+				worker: {
+					...shared,
+					name: `${projectName}-react-app-staging`,
+					// domains: ["staging.YOUR_DOMAIN.COM"],
+					env: {
+						HYPERDRIVE: bindings.hyperdrive({ id: "your-staging-hyperdrive-id" }),
+					},
+				},
+			};
+		case "production":
+			return {
+				worker: {
+					...shared,
+					name: `${projectName}-react-app-production`,
+					// domains: ["app.YOUR_DOMAIN.COM"],
+					env: {
+						HYPERDRIVE: bindings.hyperdrive({ id: "your-production-hyperdrive-id" }),
+					},
+				},
+			};
+		default:
+			throw new Error(
+				`Unknown mode "${mode}". Pass --mode dev, --mode staging or --mode production.`,
+			);
+	}
 });

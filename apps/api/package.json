@@ -4,13 +4,14 @@
 	"type": "module",
 	"private": true,
 	"scripts": {
-		"dev": "cf dev",
-		"deploy": "cf deploy",
+		"dev": "cf dev --mode dev",
+		"deploy:staging": "cf deploy --mode staging",
+		"deploy:production": "cf deploy --mode production",
 		"test": "bun test",
 		"test:watch": "bun test --watch",
-		"cf-typegen": "cf workers types",
+		"cf-typegen": "cf workers types --mode dev",
 		"types": "pnpm run cf-typegen && tsc --noEmit",
-		"build": "pnpm run types && cf build"
+		"build": "cf build --mode dev"
 	},
 	"dependencies": {
 		"@repo/cloudflare": "workspace:*",
