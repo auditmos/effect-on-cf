@@ -8,7 +8,7 @@ it("refreshes the mounted projects query only after a successful create", async 
 	const registry = AtomRegistry.make();
 	const page = openPage("https://atom.test/");
 	const payload = { name: "Apollo", description: "To the Moon" };
-	const project = { ...payload, id: 1, createdAt: "2026-01-02T03:04:05.000Z" };
+	const project = { ...payload, id: 1, createdBy: "me", createdAt: "2026-01-02T03:04:05.000Z" };
 	let created = false;
 
 	page.answer((call) => {

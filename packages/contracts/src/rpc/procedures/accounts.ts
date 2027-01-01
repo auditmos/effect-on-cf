@@ -4,6 +4,7 @@ import {
 	AccessGroupInUseError,
 	AccessGroupNotFoundError,
 	AccountExistsError,
+	AccountInUseError,
 	AccountNotFoundError,
 	ApiKeyLimitError,
 	ApiKeyNameSchema,
@@ -97,6 +98,12 @@ const actOnError = Schema.Union([
 	DatabaseConnectionError,
 ]);
 
+/** Deletes an account that never had a password or an API key, such as one with a mistyped address. */
+const deleteInvitation = Rpc.make("deleteInvitation", {
+	payload: Schema.Struct({ userId }),
+	error: Schema.Union([AccountInUseError, actOnError]),
+}).annotate(RequiredAccess, "admin");
+
 /** Ends the account's password and sessions, if it has them, and its earlier links. */
 const renewPasswordLink = Rpc.make("renewPasswordLink", {
 	payload: Schema.Struct({ userId }),
@@ -161,6 +168,7 @@ export const AccountsRpc = RpcGroup.make(
 	me,
 	listAccounts,
 	inviteUser,
+	deleteInvitation,
 	renewPasswordLink,
 	setRole,
 	setBlocked,

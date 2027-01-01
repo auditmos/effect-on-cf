@@ -31,6 +31,13 @@ export class AccountNotFoundError extends S.TaggedError<AccountNotFoundError>()(
 	{ httpApiStatus: 404 },
 ) {}
 
+/** An account with a password or an API key, revoked ones too, is blocked and never deleted. */
+export class AccountInUseError extends S.TaggedError<AccountInUseError>()(
+	"AccountInUseError",
+	{ account: S.String },
+	{ httpApiStatus: 409 },
+) {}
+
 /** Nobody blocks, demotes or resets the account they act as, so an admin always remains. */
 export class OwnAccountError extends S.TaggedError<OwnAccountError>()(
 	"OwnAccountError",

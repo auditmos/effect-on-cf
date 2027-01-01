@@ -1,6 +1,7 @@
 import {
 	AccessGroupNotFoundError,
 	AccountExistsError,
+	AccountInUseError,
 	AccountNotFoundError,
 	type PasswordLinkKind,
 	PasswordStateSchema,
@@ -113,6 +114,23 @@ export const insertAccount = (account: {
       RETURNING id
     `.pipe(unknownGroup(account.accessGroupId));
 		if (rows.length === 0) return yield* new AccountExistsError({ email: account.email });
+	});
+
+/**
+ * Deletes an account nobody has used, with its link. Lock the account first, or
+ * a password or a key it gets meanwhile would go with it.
+ */
+export const deleteUnusedAccount = (id: string) =>
+	Effect.gen(function* () {
+		const sql = yield* Database;
+		const rows = yield* sql`
+      DELETE FROM users u WHERE u.id = ${id}
+        AND NOT EXISTS (SELECT 1 FROM accounts c WHERE c.user_id = u.id)
+        AND NOT EXISTS (SELECT 1 FROM api_keys k WHERE k.user_id = u.id)
+      RETURNING u.id
+    `.pipe(Effect.orDie);
+		if (rows.length === 0) return yield* new AccountInUseError({ account: id });
+		yield* sql`DELETE FROM verifications WHERE value = ${id}`.pipe(Effect.orDie);
 	});
 
 export const setRole = (id: string, value: Role) =>

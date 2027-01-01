@@ -26,7 +26,13 @@ const waitForEndpoint = async (stdout: ReadableStream<Uint8Array>) => {
 
 test("serves tool discovery and concurrent calls through cf dev", async () => {
 	const createdAt = "2026-01-02T03:04:05.000Z";
-	const project = { id: 42, name: "Apollo", description: "To the Moon", createdAt };
+	const project = {
+		id: 42,
+		name: "Apollo",
+		description: "To the Moon",
+		createdBy: "me",
+		createdAt,
+	};
 	const authorization = "Bearer key_caller";
 	const paths: string[] = [];
 	const api = Bun.serve({

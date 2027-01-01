@@ -16,7 +16,12 @@ export const ProjectIdSchema = S.Int.check(
  * Create project request payload.
  */
 export const CreateProjectSchema = S.Struct({
-	name: S.String.pipe(S.check(S.isMinLength(1, { message: "Name is required" }))),
+	name: S.String.pipe(
+		S.check(
+			S.isMinLength(1, { message: "Name is required" }),
+			S.isMaxLength(255, { message: "Name is too long" }),
+		),
+	),
 	description: S.String,
 });
 export type CreateProject = typeof CreateProjectSchema.Type;

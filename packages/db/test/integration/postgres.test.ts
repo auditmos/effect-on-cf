@@ -13,8 +13,15 @@ afterAll(async () => {
 	await postgres?.stop();
 });
 
-const apollo = { name: "Apollo", description: "To the Moon" };
-const gemini = { name: "Gemini", description: "" };
+const apollo = { name: "Apollo", description: "To the Moon", createdBy: null };
+const gemini = { name: "Gemini", description: "", createdBy: null };
+const owner = {
+	id: "owner",
+	email: "owner@example.com",
+	role: "user",
+	accessGroupId: null,
+} as const;
+const addOwner = AccountQueries.insertAccount(owner);
 const createdAt = new Date("2026-01-02T03:04:05.678Z");
 
 describe("project queries", () => {
@@ -52,24 +59,31 @@ describe("project queries", () => {
 
 	it("creates a project with database defaults and parameterizes values", () =>
 		postgres.withDatabase(async (db) => {
-			const input = { name: "Mercury'); DROP TABLE projects; --", description: "First" };
+			await db.run(addOwner);
+			const input = {
+				name: "Mercury'); DROP TABLE projects; --",
+				description: "First",
+				createdBy: owner.id,
+			};
 			const project = await db.run(ProjectQueries.createProject(input));
 			expect(project).toEqual({ ...input, id: 1, createdAt: expect.any(Date) });
 			expect(await db.run(ProjectQueries.findProjectById(project.id))).toEqual(project);
 		}));
 
-	it("reports duplicate name and oversized columns without changing existing rows", () =>
+	it("reports a duplicate name, and no other failure, as one the caller can fix", () =>
 		postgres.withDatabase(async (db) => {
+			await db.run(addOwner);
 			await db.run(seedProjects({ ...apollo, createdAt }));
-			for (const input of [
-				{ ...apollo, description: "Other" },
-				{ ...gemini, name: "a".repeat(256) },
-			]) {
-				const result = await db.run(Effect.result(ProjectQueries.createProject(input)));
-				expect(result).toMatchObject({
-					_tag: "Failure",
-					failure: { _tag: "ProjectCreationError", name: input.name },
-				});
+			const create = (input: { name?: string; createdBy?: string }) =>
+				db.run(
+					Effect.result(ProjectQueries.createProject({ ...apollo, createdBy: owner.id, ...input })),
+				);
+			expect(await create({})).toMatchObject({
+				_tag: "Failure",
+				failure: { _tag: "ProjectCreationError", name: "Apollo" },
+			});
+			for (const unexpected of [{ name: "a".repeat(256) }, { name: "New", createdBy: "nobody" }]) {
+				await expect(create(unexpected)).rejects.toMatchObject({ _tag: "SqlError" });
 			}
 			expect(await db.run(ProjectQueries.findAllProjects)).toEqual([
 				{ ...apollo, id: 1, createdAt },
@@ -93,9 +107,13 @@ describe("project queries", () => {
 		}));
 
 	it("isolates concurrent fixtures", async () => {
+		const create = (db: Parameters<Parameters<typeof postgres.withDatabase>[0]>[0]) =>
+			db.run(
+				Effect.andThen(addOwner, ProjectQueries.createProject({ ...apollo, createdBy: owner.id })),
+			);
 		const [first, second] = await Promise.all([
-			postgres.withDatabase((db) => db.run(ProjectQueries.createProject(apollo))),
-			postgres.withDatabase((db) => db.run(ProjectQueries.createProject(apollo))),
+			postgres.withDatabase(create),
+			postgres.withDatabase(create),
 		]);
 		expect(first.id).toBe(1);
 		expect(second.id).toBe(1);

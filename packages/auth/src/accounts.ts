@@ -35,6 +35,13 @@ export const inviteUser = (input: {
 		return yield* issueLink(id, "invite");
 	}).pipe(transaction);
 
+/** Takes back an invitation. An account anyone has used is blocked instead. */
+export const deleteInvitation = (actorId: string, userId: string) =>
+	Effect.gen(function* () {
+		yield* actOn(actorId, userId);
+		yield* AccountQueries.deleteUnusedAccount(userId);
+	}).pipe(transaction);
+
 /**
  * A new link for an account. An invited one gets its invitation again. One with
  * a password loses it and its sessions at once: whoever holds them is out.

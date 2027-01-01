@@ -1,3 +1,4 @@
+import { CurrentUser } from "@repo/contracts/access";
 import { ProjectsRpc } from "@repo/contracts/rpc";
 import type { Database } from "@repo/db/database";
 import { ProjectQueries } from "@repo/db/queries";
@@ -15,6 +16,9 @@ export const makeProjectsHandlers = (database: Layer.Layer<Database, DatabaseCon
 				withDatabase,
 			),
 		getProject: ({ id }) => ProjectQueries.findProjectById(id).pipe(withDatabase),
-		createProject: (payload) => ProjectQueries.createProject(payload).pipe(withDatabase),
+		createProject: (payload) =>
+			Effect.flatMap(CurrentUser, ({ id }) =>
+				ProjectQueries.createProject({ ...payload, createdBy: id }),
+			).pipe(withDatabase),
 	});
 };

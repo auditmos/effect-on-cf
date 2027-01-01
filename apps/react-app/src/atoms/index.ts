@@ -5,6 +5,7 @@ export {
 	createAccessGroupAtom,
 	createApiKeyAtom,
 	deleteAccessGroupAtom,
+	deleteInvitationAtom,
 	inviteUserAtom,
 	meAtom,
 	passwordLinkOwnerAtom,

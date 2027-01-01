@@ -9,6 +9,7 @@ export {
 	AccessGroupInUseError,
 	AccessGroupNotFoundError,
 	AccountExistsError,
+	AccountInUseError,
 	AccountNotFoundError,
 	ApiKeyLimitError,
 	ApiKeyNotFoundError,

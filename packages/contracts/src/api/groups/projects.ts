@@ -15,7 +15,7 @@ import {
 	ProjectNotFoundError,
 } from "@repo/domain";
 import { Schema as S } from "effect";
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { RequiredAccess } from "../../access";
 import { ApiKeyMiddleware } from "../middleware";
 
@@ -27,6 +27,8 @@ export const ProjectSchema = S.Struct({
 	id: S.Number,
 	name: S.String,
 	description: S.String,
+	/** The id of the account that made it. */
+	createdBy: S.NullOr(S.String),
 	createdAt: S.DateFromString,
 });
 export type Project = typeof ProjectSchema.Type;
@@ -45,21 +47,27 @@ export const ProjectsGroup = HttpApiGroup.make("projects")
 		HttpApiEndpoint.get("list", "/", {
 			success: ProjectsListSchema,
 			error: DatabaseConnectionError,
-		}).annotate(RequiredAccess, "projects:read"),
+		})
+			.annotate(OpenApi.Summary, "List projects")
+			.annotate(RequiredAccess, "projects:read"),
 	)
 	.add(
 		HttpApiEndpoint.get("get", "/:id", {
 			params: { id: S.FiniteFromString },
 			success: ProjectSchema,
 			error: [ProjectNotFoundError, DatabaseConnectionError],
-		}).annotate(RequiredAccess, "projects:read"),
+		})
+			.annotate(OpenApi.Summary, "Get a project by its ID")
+			.annotate(RequiredAccess, "projects:read"),
 	)
 	.add(
 		HttpApiEndpoint.post("create", "/", {
 			payload: CreateProjectSchema,
 			success: ProjectSchema,
 			error: [ProjectCreationError, DatabaseConnectionError],
-		}).annotate(RequiredAccess, "projects:write"),
+		})
+			.annotate(OpenApi.Summary, "Create a project")
+			.annotate(RequiredAccess, "projects:write"),
 	)
 	// Covers only the endpoints already in the group. Keep it last.
 	.middleware(ApiKeyMiddleware)

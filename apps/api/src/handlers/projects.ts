@@ -1,3 +1,4 @@
+import { CurrentUser } from "@repo/contracts/access";
 import { WorkerApi } from "@repo/contracts/api";
 import type { Database } from "@repo/db/database";
 import { ProjectQueries } from "@repo/db/queries";
@@ -18,6 +19,10 @@ export const makeProjectsGroup = (database: Layer.Layer<Database, DatabaseConnec
 				),
 			)
 			.handle("get", ({ params: { id } }) => ProjectQueries.findProjectById(id).pipe(withDatabase))
-			.handle("create", ({ payload }) => ProjectQueries.createProject(payload).pipe(withDatabase)),
+			.handle("create", ({ payload }) =>
+				Effect.flatMap(CurrentUser, ({ id }) =>
+					ProjectQueries.createProject({ ...payload, createdBy: id }),
+				).pipe(withDatabase),
+			),
 	);
 };

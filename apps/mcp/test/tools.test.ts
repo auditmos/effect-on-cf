@@ -7,7 +7,13 @@ import { makeWorker } from "../src/runtime";
 const origin = "http://api.test";
 const authorization = "Bearer key_caller";
 const timestamp = "2026-01-02T03:04:05.000Z";
-const project = { id: 42, name: "Apollo", description: "To the Moon", createdAt: timestamp };
+const project = {
+	id: 42,
+	name: "Apollo",
+	description: "To the Moon",
+	createdBy: "me",
+	createdAt: timestamp,
+};
 const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined };
 
 const withPreconnect = (

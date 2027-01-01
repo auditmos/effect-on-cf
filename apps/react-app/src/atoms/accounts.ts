@@ -13,6 +13,7 @@ export const accountsAtom = PanelClient.query("listAccounts", undefined, {
 	reactivityKeys: accountsKeys,
 });
 export const inviteUserAtom = refreshing(PanelClient.mutation("inviteUser"), bothKeys);
+export const deleteInvitationAtom = refreshing(PanelClient.mutation("deleteInvitation"), bothKeys);
 export const renewPasswordLinkAtom = refreshing(
 	PanelClient.mutation("renewPasswordLink"),
 	accountsKeys,

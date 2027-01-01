@@ -1,14 +1,16 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { fileURLToPath } from "node:url";
 import { Database } from "@repo/db/database";
-import { AccountQueries } from "@repo/db/queries";
+import { AccountQueries, ApiKeyQueries } from "@repo/db/queries";
 import { Effect, Option } from "effect";
 import { startTestPostgres } from "../../db/test/support/postgres";
 import {
 	createAdmin,
+	deleteInvitation,
 	findSession,
 	handleAuthRequest,
 	inviteUser,
+	issueApiKey,
 	passwordLinkOwner,
 	renewPasswordLink,
 	setBlocked,
@@ -304,5 +306,32 @@ it("lets only a working admin act on another account", () =>
 		for (const actor of [member, invited, "nobody"]) {
 			const target = actor === member ? invited : member;
 			expect(await tag(setRole(actor, target, "user"))).toBe("Forbidden");
+			expect(await tag(deleteInvitation(actor, target))).toBe("Forbidden");
 		}
+	}));
+
+it("deletes an invitation with its link, and no account that has been used", () =>
+	postgres.withDatabase(async (db) => {
+		const { setPassword, tag } = clientOf(db);
+		const actor = await signedUpAdmin(db);
+		const link = await db.run(invite("mistyped@example.com"));
+		expect(await tag(deleteInvitation(actor, link.userId))).toBe("Success");
+		expect(await tag(passwordLinkOwner(link.token))).toBe("PasswordLinkExpiredError");
+		expect((await setPassword(link.token)).status).toBe(400);
+		expect(await tag(deleteInvitation(actor, link.userId))).toBe("AccountNotFoundError");
+
+		// A program's account never gets a password: its key, even revoked, is its history.
+		const program = await db.run(invite("program@example.com"));
+		await db.run(issueApiKey({ userId: program.userId, name: "Reports" }));
+		const [key] = await db.run(ApiKeyQueries.listKeys(program.userId));
+		await db.run(ApiKeyQueries.revokeKey(key?.id ?? ""));
+		expect(await tag(deleteInvitation(actor, program.userId))).toBe("AccountInUseError");
+
+		const member = await db.run(invite(MEMBER));
+		await setPassword(member.token);
+		expect(await tag(deleteInvitation(actor, member.userId))).toBe("AccountInUseError");
+		await db.run(renewPasswordLink(actor, member.userId));
+		expect(await tag(deleteInvitation(actor, member.userId))).toBe("AccountInUseError");
+		expect(await tag(deleteInvitation(actor, actor))).toBe("OwnAccountError");
+		expect(await db.run(AccountQueries.listAccounts)).toHaveLength(3);
 	}));

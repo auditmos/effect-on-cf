@@ -219,8 +219,8 @@ admin adds each user and passes on a link that sets the password.
 3. On **Users** the admin adds a person by email, gives them a group and copies
    their link. The link works once, for 72 hours.
 
-The admin can later change a role or group, block a user, or create a link for a new
-password. A user without a group can open nothing. If no admin can sign in, run
+The admin can later change a role or group, block a user, delete an invitation nobody has
+used, or create a link for a new password. Each change is logged with who made it. A user without a group can open nothing. If no admin can sign in, run
 `admin:create` with `--reset`.
 
 For a program, the admin opens **API keys** beside a user and creates a key. It is

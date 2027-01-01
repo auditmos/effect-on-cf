@@ -1,4 +1,4 @@
-import { expect, it } from "bun:test";
+import { expect, it, spyOn } from "bun:test";
 import { Database } from "@repo/db/database";
 import { DatabaseConnectionError } from "@repo/domain";
 import { Deferred, Effect, Layer, Stream } from "effect";
@@ -36,10 +36,16 @@ const request = (
 		signal,
 	});
 
-const clientWithQuery = (query: Effect.Effect<ReadonlyArray<object>>) => {
+const clientWithQuery = (
+	query: Effect.Effect<ReadonlyArray<object>>,
+	onQuery: (params: ReadonlyArray<unknown>) => void = () => undefined,
+) => {
 	const unexpected = () => Effect.die(new Error("Expected a row query"));
 	const connection: SqlConnection.Connection = {
-		execute: () => query,
+		execute: (_sql, params) => {
+			onQuery(params);
+			return query;
+		},
 		executeRaw: unexpected,
 		executeStream: () => Stream.die(new Error("Expected a row query")),
 		executeUnprepared: unexpected,
@@ -108,7 +114,13 @@ it("opens and releases a distinct connection for each overlapping call and batch
 	const finish = Deferred.makeUnsafe<void>();
 	const closed: number[] = [];
 	let opened = 0;
-	const project = { id: 1, name: "Apollo", description: "To the Moon", createdAt: new Date(0) };
+	const project = {
+		id: 1,
+		name: "Apollo",
+		description: "To the Moon",
+		createdBy: null,
+		createdAt: new Date(0),
+	};
 	const database = Layer.effect(
 		Database,
 		Effect.gen(function* () {
@@ -224,4 +236,50 @@ it("releases the connection when an in-flight RPC request is aborted", async () 
 
 	expect((await response).status).toBe(499);
 	await Effect.runPromise(Deferred.await(released));
+});
+
+it("gives a new project the account of the session, whatever the input says", async () => {
+	const written: unknown[][] = [];
+	const row = { id: 1, name: "Apollo", description: "", createdBy: "me", createdAt: new Date(0) };
+	const database = Layer.effect(
+		Database,
+		clientWithQuery(Effect.succeed([row]), (params) => written.push([...params])),
+	);
+	const worker = makeWorker(database, fakeAuth().layer);
+	const payload = { name: "Apollo", description: "", createdBy: "somebody else" };
+	const response = await worker.fetch(
+		request("/rpc", [rpc("1", "createProject", payload)]),
+		{},
+		ctx,
+	);
+	expect(await response.json()).toMatchObject([
+		{ exit: { _tag: "Success", value: { createdBy: "me" } } },
+	]);
+	expect(written).toEqual([["Apollo", "", "me"]]);
+});
+
+it("logs who changed access, without addresses, and no read or failed change", async () => {
+	const log = spyOn(console, "log").mockImplementation(() => undefined);
+	try {
+		const run = async (rows: ReadonlyArray<object>, tag: string, payload: unknown) => {
+			const database = Layer.effect(Database, clientWithQuery(Effect.succeed(rows)));
+			await makeWorker(database, fakeAuth().layer).fetch(
+				request("/rpc", [rpc("1", tag, payload)]),
+				{},
+				ctx,
+			);
+			return log.mock.calls.splice(0).map(([line]) => JSON.parse(String(line)));
+		};
+		expect(await run([{ id: "k1" }], "revokeApiKey", { id: "k1" })).toEqual([
+			expect.objectContaining({
+				level: "INFO",
+				message: "Access changed",
+				annotations: { action: "revokeApiKey", actorId: "me", apiKeyId: "k1" },
+			}),
+		]);
+		expect(await run([], "revokeApiKey", { id: "k1" })).toEqual([]);
+		expect(await run([], "listAccounts", null)).toEqual([]);
+	} finally {
+		log.mockRestore();
+	}
 });

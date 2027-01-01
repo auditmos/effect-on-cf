@@ -9,7 +9,7 @@ const origin = "http://api.test";
 const key = "key_test-secret";
 const timestamp = "2026-01-02T03:04:05.000Z";
 const payload = { name: "Apollo", description: "To the Moon" };
-const project = { ...payload, id: 42, createdAt: timestamp };
+const project = { ...payload, id: 42, createdBy: null, createdAt: timestamp };
 
 const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const jsonOutput = (lines: ReadonlyArray<unknown>) => {

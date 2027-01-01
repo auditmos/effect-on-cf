@@ -28,13 +28,13 @@ it("serves liveness, OpenAPI, Scalar docs, and router errors without reading Hyp
 
 	const spec = await get("/api/openapi.json");
 	expect(spec.status).toBe(200);
-	expect(await spec.json()).toMatchObject({
-		paths: {
-			"/api/projects": {
-				get: { responses: { "503": expect.anything() } },
-			},
-		},
-	});
+	const { paths } = (await spec.json()) as {
+		paths: Record<string, Record<string, { summary?: string }>>;
+	};
+	expect(paths["/api/projects"]?.get).toMatchObject({ responses: { "503": expect.anything() } });
+	const operations = Object.values(paths).flatMap((path) => Object.values(path));
+	expect(operations).toHaveLength(4);
+	for (const { summary } of operations) expect(summary).toBeString();
 
 	const docs = await get("/api/docs");
 	expect(docs.status).toBe(200);

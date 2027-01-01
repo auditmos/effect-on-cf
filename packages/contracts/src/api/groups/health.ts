@@ -7,7 +7,7 @@
  */
 
 import { Schema as S } from "effect";
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 
 /**
  * Health check response schema.
@@ -22,5 +22,10 @@ export type HealthResponse = typeof HealthResponseSchema.Type;
  * Health endpoint group definition.
  */
 export const HealthGroup = HttpApiGroup.make("health")
-	.add(HttpApiEndpoint.get("check", "/", { success: HealthResponseSchema }))
+	.add(
+		HttpApiEndpoint.get("check", "/", { success: HealthResponseSchema }).annotate(
+			OpenApi.Summary,
+			"Check that the API is up",
+		),
+	)
 	.prefix("/health");

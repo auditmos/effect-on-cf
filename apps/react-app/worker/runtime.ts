@@ -2,7 +2,7 @@ import { Worker } from "@repo/cloudflare";
 import { PanelRpc } from "@repo/contracts/rpc";
 import type { Database } from "@repo/db/database";
 import type { DatabaseConnectionError } from "@repo/domain";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Logger } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import { AuthRoutes, sameOrigin } from "./gateway";
@@ -31,6 +31,8 @@ export const makeWorker = (
 					HttpServer.layerServices,
 				]),
 				Layer.provide(auth),
+				// One JSON object a line, whose fields Workers Logs can search.
+				Layer.provide(Logger.layer([Logger.consoleJson])),
 			),
 		).pipe(Effect.map((fetch) => ({ fetch: sameOrigin(fetch) }))),
 	);

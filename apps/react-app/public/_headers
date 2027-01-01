@@ -1,0 +1,8 @@
+# Sent with the panel's pages and files, not with the Worker's own answers
+# (/rpc, /api/*), and not by the dev server. Add what a new screen loads from
+# elsewhere here, or the browser blocks it.
+/*
+  Content-Security-Policy: default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: same-origin

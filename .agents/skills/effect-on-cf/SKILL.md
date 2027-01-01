@@ -63,8 +63,8 @@ The order is fixed. Do not start with the screen.
 ## 5. Contracts and errors
 
 1. **K1. Input, output and every expected error have a schema.** The handler does not validate again.
-2. **K2. An expected error is a type in the contract; an unexpected one ends in `Effect.orDie`.**
-3. **K3. Every API endpoint has an `OpenApi.Summary` annotation.** The documentation at `/api/docs` is generated from it. The `projects` example does not have it yet; add it to new endpoints.
+2. **K2. An expected error is a type in the contract; an unexpected one ends in `Effect.orDie`.** Name only what the caller can fix, such as a taken name, and let a lost connection be a defect: see `createProject` in `packages/db/src/queries/projects.ts`.
+3. **K3. Every API endpoint has an `OpenApi.Summary` annotation.** The documentation at `/api/docs` is generated from it. `apps/api/test/worker.test.ts` fails for one without it.
 4. **K4. An RPC contract decodes data before the session is checked.** A signed-out caller therefore gets the validation message. Put nothing confidential in those messages.
 
 ## 6. Database and connections
@@ -96,6 +96,8 @@ All of it is built: an admin created from the command line, one-time password li
 - `pnpm run admin:create --email a@b.co --url https://app.example.com` writes to the database in `DATABASE_URL` and prints a link. Without `--url` it works only on a local database. For an account that has a password it needs `--reset`: the way back when no admin can sign in.
 - An admin adds a user on `/users` and passes the link on. The template sends no email. The link sets the password, once. An invitation lasts 72 hours, a new password 1 hour, and a new link cancels the earlier one.
 - A new link for an account with a password ends that password and its sessions at once. Blocking ends the sessions too. Nobody can block, demote or reset their own account, and only an admin who can still sign in may do it to others, so such an admin always remains, also when two act on each other at once.
+- An invitation to a wrong address can be deleted. An account that ever had a password or an API key cannot: block it, and its history stays.
+- Every change to access writes one JSON log line, `Access changed`, with the action, `actorId` and the ids it touched. It holds no addresses. There is no history table or screen; a project that needs one adds it.
 - A session lasts 7 days from signing in. There is no public sign-up and no "forgot password" form: an admin issues the link.
 - Password guesses are limited per address, to 3 in 10 seconds. The count is in the isolate's memory, so it slows an attack down and does not stop one from many places. A project that needs more adds a Cloudflare rate limiting rule on `/api/auth/*`.
 
@@ -143,18 +145,19 @@ If a project needs another model, such as a role per organisation, change `allow
 8. **P8. A procedure or endpoint without `RequiredAccess` is closed to everybody,** admins included.
 9. **P9. `.middleware(...)` stands at the end of the group.** A procedure added after it is unprotected, and the compiler says nothing. `apps/react-app/test/access.test.ts` walks `PanelRpc.requests` and fails. Only `PublicRpc` is exempt, by name. `apps/api/test/worker.test.ts` does the same for REST, where only `health` is exempt.
 10. **P10. Read identity only from the session cookie, or in the API from the key.** A client can add any header in the body of an RPC call, so `x-user-id` proves nothing.
-11. **P11. The permission answers "is it allowed", the query answers "whose data".** The filter by owner or organisation is a condition in SQL and comes from `CurrentUser`, never from the input.
-12. **P12. A change to an account is a function in `packages/auth/src/accounts.ts`,** in one transaction. Better Auth keeps signing in, signing out and the password itself.
+11. **P11. The permission answers "is it allowed", the query answers "whose data".** The filter by owner or organisation is a condition in SQL and comes from `CurrentUser`, never from the input. `projects.created_by` shows where the owner comes from; the example has no filter, because everyone with `projects:read` sees every project.
+12. **P12. A change to an account is a function in `packages/auth/src/accounts.ts`,** in one transaction. One that can take an admin's access away starts with `actOn`. Its handler ends with `logChange`. Better Auth keeps signing in, signing out and the password itself.
 13. **P13. An API key never opens account management.** Users, groups and keys have procedures in the panel only. Add no REST endpoint for them, or a leaked admin key could make accounts.
 14. **P14. Hiding a button or a route is convenience, not protection.** The server always decides.
+15. **P15. The panel's pages have a Content Security Policy,** in `apps/react-app/public/_headers`. A script, font, image or API from another address is blocked until you add it there. The dev server does not send the policy, so check a new screen with `pnpm run build` and `pnpm run --filter react-app preview`.
 
 ### Data for browser tests
 
 Not built. [references/browser-test-data.md](references/browser-test-data.md) has a seed script to start from.
 
-15. **P15. The `db:seed` script clears and fills the database the same way every time,** with one user per role. It runs only on `localhost`.
-16. **P16. The data is invented, in the `example.com` domain.** The seed uses the same functions as the query tests.
-17. **P17. The browser test signs in through the real path:** it opens the link the seed printed and sets a password. No back door in production code.
+16. **P16. The `db:seed` script clears and fills the database the same way every time,** with one user per role. It runs only on `localhost`.
+17. **P17. The data is invented, in the `example.com` domain.** The seed uses the same functions as the query tests.
+18. **P18. The browser test signs in through the real path:** it opens the link the seed printed and sets a password. No back door in production code.
 
 ## 8. React and atoms
 
@@ -213,7 +216,7 @@ Not built. [references/browser-test-data.md](references/browser-test-data.md) ha
 | How does the first admin get in? | `pnpm run admin:create`, then the link it prints | section 7 |
 | Should I wait for a decision about the domain? | No, the code uses relative paths | P1, P3 |
 | How do I enforce access on every procedure? | An annotation in the contract, no access by default, a test of the whole group | P7, P8, P9 |
-| Where does data for browser tests come from? | `db:seed` and signing in through the real path | P15, P16, P17 |
+| Where does data for browser tests come from? | `db:seed` and signing in through the real path | P16, P17, P18 |
 | RPC or API? | Our own screen: RPC. Anyone outside the repo: API | section 4 |
 | Where do I put a long task? | A separate Worker with Durable Objects, the screen polls for progress | section 4 |
 | Should I add a new library? | First check Effect's modules and `packages`. Add one when neither covers the need | Z1 |

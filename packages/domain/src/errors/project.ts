@@ -8,7 +8,7 @@
 import { Schema as S } from "effect";
 
 /**
- * Error returned when a project creation fails.
+ * Error returned when a project with this name already exists.
  *
  * HTTP Status: 400 Bad Request
  */

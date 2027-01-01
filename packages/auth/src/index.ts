@@ -1,5 +1,6 @@
 export {
 	createAdmin,
+	deleteInvitation,
 	inviteUser,
 	renewPasswordLink,
 	setAccessGroup,

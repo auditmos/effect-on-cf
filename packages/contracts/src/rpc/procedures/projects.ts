@@ -14,6 +14,7 @@ const ProjectRpcSchema = Schema.Struct({
 	id: Schema.Number,
 	name: Schema.String,
 	description: Schema.String,
+	createdBy: Schema.NullOr(Schema.String),
 	createdAt: Schema.DateFromString,
 });
 

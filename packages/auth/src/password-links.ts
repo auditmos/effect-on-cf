@@ -14,6 +14,7 @@ const identifierOf = (token: string) =>
 
 /** What an admin passes on. The token is readable only here: the database keeps its hash. */
 interface IssuedLink {
+	readonly userId: string;
 	readonly kind: PasswordLinkKind;
 	readonly token: string;
 	readonly expiresAt: Date;
@@ -30,7 +31,7 @@ export const issueLink = (userId: string, kind: PasswordLinkKind) =>
 			userId,
 			expiresAt,
 		});
-		return { kind, token, expiresAt } satisfies IssuedLink;
+		return { userId, kind, token, expiresAt } satisfies IssuedLink;
 	});
 
 /** Whose a link is and what for. An expired, used, replaced or unknown one is refused alike. */

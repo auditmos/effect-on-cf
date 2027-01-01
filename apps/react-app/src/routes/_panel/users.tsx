@@ -11,6 +11,7 @@ import { type FormEvent, useState } from "react";
 import {
 	accessGroupsAtom,
 	accountsAtom,
+	deleteInvitationAtom,
 	inviteUserAtom,
 	meAtom,
 	renewPasswordLinkAtom,
@@ -79,7 +80,7 @@ interface UsersTableProps {
 function UsersTable({ accounts, groups, onLink }: UsersTableProps) {
 	const me = Option.getOrUndefined(AsyncResult.value(useAtomValue(meAtom)));
 	return (
-		<div className="overflow-x-auto rounded-lg border border-border bg-surface">
+		<div className="relative overflow-x-auto rounded-lg border border-border bg-surface">
 			<table className="w-full text-left">
 				<thead className="border-b border-border text-sm text-muted-foreground">
 					<tr>
@@ -121,19 +122,30 @@ interface UserRowProps {
 
 function UserRow({ account, groups, own, onLink }: UserRowProps) {
 	const { id: userId, email, role, blocked, accessGroupId } = account;
-	const [confirming, setConfirming] = useState(false);
+	const [confirming, setConfirming] = useState<"link" | "delete">();
 	const [showingKeys, setShowingKeys] = useState(false);
 	const setRole = useAction(setRoleAtom, {}, "Could not change the role.");
 	const setGroup = useAction(setAccessGroupAtom, {}, "Could not change the group.");
 	const setBlocked = useAction(setBlockedAtom, {}, "Could not change the account.");
 	const renew = useAction(renewPasswordLinkAtom, {}, "Could not create a link.");
-	const busy = setRole.busy || setGroup.busy || setBlocked.busy || renew.busy;
-	const error = setRole.error ?? setGroup.error ?? setBlocked.error ?? renew.error;
+	const remove = useAction(
+		deleteInvitationAtom,
+		{ AccountInUseError: "This account has been used. Block it instead." },
+		"Could not delete the invitation.",
+	);
+	const actions = [setRole, setGroup, setBlocked, renew, remove];
+	const busy = actions.some((action) => action.busy);
+	const error = actions.find((action) => action.error)?.error;
 
 	const createLink = async () => {
 		const issued = await renew.run({ userId });
-		setConfirming(false);
+		setConfirming(undefined);
 		if (Option.isSome(issued)) onLink({ ...issued.value, email });
+	};
+
+	const deleteInvitation = async () => {
+		await remove.run({ userId });
+		setConfirming(undefined);
 	};
 
 	return (
@@ -168,7 +180,7 @@ function UserRow({ account, groups, own, onLink }: UserRowProps) {
 			</td>
 			<td className="px-4 py-3">{statusOf(account)}</td>
 			<td className="px-4 py-3">
-				<div className="flex gap-2">
+				<div className="flex min-w-60 flex-wrap gap-2">
 					<Button
 						variant="secondary"
 						aria-label={`API keys of ${email}: ${account.apiKeys}`}
@@ -183,7 +195,7 @@ function UserRow({ account, groups, own, onLink }: UserRowProps) {
 								aria-label={`New link for ${email}`}
 								busy={renew.busy}
 								disabled={busy}
-								onClick={() => (account.password === "set" ? setConfirming(true) : createLink())}
+								onClick={() => (account.password === "set" ? setConfirming("link") : createLink())}
 							>
 								New link
 							</Button>
@@ -196,13 +208,23 @@ function UserRow({ account, groups, own, onLink }: UserRowProps) {
 							>
 								{blocked ? "Unblock" : "Block"}
 							</Button>
+							{account.password === "invited" && account.apiKeys === 0 && (
+								<Button
+									variant="secondary"
+									aria-label={`Delete the invitation of ${email}`}
+									disabled={busy}
+									onClick={() => setConfirming("delete")}
+								>
+									Delete
+								</Button>
+							)}
 						</>
 					)}
 				</div>
 				<ApiKeysDialog account={account} open={showingKeys} onClose={() => setShowingKeys(false)} />
 				<Dialog
-					open={confirming}
-					onClose={() => setConfirming(false)}
+					open={confirming === "link"}
+					onClose={() => setConfirming(undefined)}
 					title="Create a new password link?"
 					description={`The current password of ${email} stops working now, and they are signed out everywhere. Their API keys keep working.`}
 				>
@@ -210,7 +232,22 @@ function UserRow({ account, groups, own, onLink }: UserRowProps) {
 						<Button variant="danger" busy={renew.busy} onClick={createLink}>
 							Create link
 						</Button>
-						<Button variant="secondary" onClick={() => setConfirming(false)}>
+						<Button variant="secondary" onClick={() => setConfirming(undefined)}>
+							Cancel
+						</Button>
+					</div>
+				</Dialog>
+				<Dialog
+					open={confirming === "delete"}
+					onClose={() => setConfirming(undefined)}
+					title="Delete this invitation?"
+					description={`${email} leaves the list, and their link stops working. You can add them again later.`}
+				>
+					<div className="flex gap-4">
+						<Button variant="danger" busy={remove.busy} onClick={deleteInvitation}>
+							Delete invitation
+						</Button>
+						<Button variant="secondary" onClick={() => setConfirming(undefined)}>
 							Cancel
 						</Button>
 					</div>

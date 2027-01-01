@@ -13,13 +13,15 @@ const projectRow = Schema.Struct({
 	id: Schema.Int,
 	name: Schema.String,
 	description: Schema.String,
+	createdBy: Schema.NullOr(Schema.String),
 	createdAt: Schema.Date,
 }) satisfies Schema.Schema<Project>;
 
 const decodeProjects = Schema.decodeUnknownEffect(Schema.Array(projectRow));
 const decodeProject = Schema.decodeUnknownEffect(projectRow);
 const isProjectId = Schema.is(ProjectIdSchema);
-const columns = (sql: SqlClient.SqlClient) => sql`id, name, description, created_at AS "createdAt"`;
+const columns = (sql: SqlClient.SqlClient) =>
+	sql`id, name, description, created_by AS "createdBy", created_at AS "createdAt"`;
 
 export const findAllProjects = Effect.gen(function* () {
 	const sql = yield* Database;
@@ -40,13 +42,21 @@ export const findProjectById = (id: number) =>
 		return yield* new ProjectNotFoundError({ id, message: `Project not found: ${id}` });
 	});
 
-export const createProject = (data: CreateProject) =>
+/** Adds a project. Its owner comes from the session or the API key, never from the input. */
+export const createProject = (data: CreateProject & { readonly createdBy: string }) =>
 	Effect.gen(function* () {
 		const sql = yield* Database;
 		const [row] = yield* sql`
-      INSERT INTO projects (name, description) VALUES (${data.name}, ${data.description})
+      INSERT INTO projects (name, description, created_by)
+      VALUES (${data.name}, ${data.description}, ${data.createdBy})
       RETURNING ${columns(sql)}
-    `.pipe(Effect.mapError(() => new ProjectCreationError({ name: data.name })));
-		if (row === undefined) return yield* new ProjectCreationError({ name: data.name });
+    `.pipe(
+			// The one failure a caller can do something about. Any other is unexpected.
+			Effect.catchTag("SqlError", (error) =>
+				error.reason._tag === "UniqueViolation"
+					? Effect.fail(new ProjectCreationError({ name: data.name }))
+					: Effect.die(error),
+			),
+		);
 		return yield* decodeProject(row).pipe(Effect.orDie);
 	});

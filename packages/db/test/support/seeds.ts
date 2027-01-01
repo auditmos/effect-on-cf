@@ -9,9 +9,9 @@ export const seedProjects = (...projects: Array<Omit<NewProject, "id">>) =>
 		yield* sql.withTransaction(
 			Effect.forEach(
 				projects,
-				({ name, description, createdAt }) => sql`
-      INSERT INTO projects (name, description, created_at)
-      VALUES (${name}, ${description}, ${createdAt ? PgTypes.timestamptz(createdAt) : sql.literal("DEFAULT")})
+				({ name, description, createdBy = null, createdAt }) => sql`
+      INSERT INTO projects (name, description, created_by, created_at)
+      VALUES (${name}, ${description}, ${createdBy}, ${createdAt ? PgTypes.timestamptz(createdAt) : sql.literal("DEFAULT")})
     `,
 				{ discard: true },
 			),
