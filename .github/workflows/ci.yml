@@ -13,9 +13,6 @@ on:
 
 permissions:
   contents: read
-  # To find the run that tested a merged pull request. A caller has to grant both.
-  actions: read
-  pull-requests: read
 
 concurrency:
   # `github.workflow` is the caller's name when release.yml calls this file, so a
@@ -43,23 +40,10 @@ jobs:
         with:
           persist-credentials: false
 
-      # On a push to main only. The steps below are skipped when this job passed on
-      # the same files in the pull request just merged. When that is not certain,
-      # or this step fails, they all run.
-      - name: Look for a pull request that passed this job
-        id: tested
-        if: github.event_name == 'push'
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/tested-tree.ts "Checks"
-
       - name: Setup pnpm
-        if: steps.tested.outputs.skip != 'true'
         uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        if: steps.tested.outputs.skip != 'true'
         uses: actions/setup-node@v7
         with:
           # An exact version, not `lts/*` — a moving alias silently changes the
@@ -69,41 +53,43 @@ jobs:
 
       # Installs Bun too, a dev dependency that runs the tests.
       - name: Install dependencies
-        if: steps.tested.outputs.skip != 'true'
         run: pnpm install --frozen-lockfile
 
       # pnpm skips its peer check when installing from a lockfile, so an unmet
       # peer installs cleanly and only surfaces as a broken build.
       - name: Peer dependencies
-        if: steps.tested.outputs.skip != 'true'
         run: pnpm peers check
 
       - name: Lint
-        if: steps.tested.outputs.skip != 'true'
         run: pnpm run lint:ci
 
       # Before the type check: the apps read some packages from dist/, and the
       # React app's route tree is generated. Neither is committed.
       - name: Build
-        if: steps.tested.outputs.skip != 'true'
         run: pnpm run build
 
       - name: Type check
-        if: steps.tested.outputs.skip != 'true'
         run: pnpm run types
 
       - name: Migration history
-        if: steps.tested.outputs.skip != 'true'
         run: pnpm run db:check
 
       # Starts its own PostgreSQL container with the runner's Docker.
       - name: Test
-        if: steps.tested.outputs.skip != 'true'
         run: pnpm run test
 
       - name: Knip
-        if: steps.tested.outputs.skip != 'true'
         run: pnpm run knip
+
+      # release.yml skips the checks of a push whose files this run tested, and
+      # scripts/tested-tree.ts reads the tree from the name of the next step:
+      # change one, change the other.
+      - name: Read the tested tree
+        id: tree
+        run: echo "sha=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
+      - name: Tested tree ${{ steps.tree.outputs.sha }}
+        run: echo "A push of this tree to main skips these checks."
 
   # What the template hands out: a project whose own checks pass. A test that
   # expects the template's name or placeholder hosts passes above and fails here.
@@ -119,45 +105,29 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Look for a pull request that passed this job
-        id: tested
-        if: github.event_name == 'push'
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/tested-tree.ts "New project"
-
       - name: Setup pnpm
-        if: steps.tested.outputs.skip != 'true'
         uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        if: steps.tested.outputs.skip != 'true'
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
 
       - name: Install dependencies
-        if: steps.tested.outputs.skip != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Initialize the project
-        if: steps.tested.outputs.skip != 'true'
         run: printf 'my-app\nexample.com\n' | pnpm run init-project
 
       - name: Lint
-        if: steps.tested.outputs.skip != 'true'
         run: pnpm run lint:ci
 
       - name: Build
-        if: steps.tested.outputs.skip != 'true'
         run: pnpm run build
 
       - name: Type check
-        if: steps.tested.outputs.skip != 'true'
         run: pnpm run types
 
       - name: Test
-        if: steps.tested.outputs.skip != 'true'
         run: pnpm run test

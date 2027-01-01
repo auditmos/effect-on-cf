@@ -26,7 +26,8 @@ interface Workflow {
 		string,
 		{
 			name?: string;
-			needs?: string;
+			if?: string;
+			needs?: string | string[];
 			permissions?: Record<string, string>;
 			uses?: string;
 			steps?: Step[];
@@ -53,7 +54,6 @@ describe("CI workflow", () => {
 	it("runs every check in the job `checks`, in one order", () => {
 		expect(ci.jobs.checks?.name).toBe("Checks");
 		expect(runs(ci.jobs.checks?.steps)).toEqual([
-			'node scripts/tested-tree.ts "Checks"',
 			"pnpm install --frozen-lockfile",
 			"pnpm peers check",
 			"pnpm run lint:ci",
@@ -62,26 +62,29 @@ describe("CI workflow", () => {
 			"pnpm run db:check",
 			"pnpm run test",
 			"pnpm run knip",
+			// For release.yml: scripts/tested-tree.test.ts says how the script reads them.
+			`echo "sha=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"`,
+			'echo "A push of this tree to main skips these checks."',
 		]);
 	});
 
 	it("only reads the repository, and needs no secret", () => {
-		expect(ci.permissions).toEqual({ contents: "read", actions: "read", "pull-requests": "read" });
+		expect(ci.permissions).toEqual({ contents: "read" });
 		expect(workflow("ci.yml")).not.toContain("secrets.");
 	});
 
-	// Anything but a push to main runs every step, whatever the script says.
-	it.each(Object.entries(ci.jobs))("%s skips only what the script found tested", (_, job) => {
-		const [checkout, tested, ...rest] = job.steps ?? [];
-		expect(checkout?.uses).toStartWith("actions/checkout@");
-		expect(tested).toMatchObject({
-			id: "tested",
-			if: "github.event_name == 'push'",
-			"continue-on-error": true,
-			run: `node scripts/tested-tree.ts "${job.name}"`,
-		});
-		expect(rest.length).toBeGreaterThan(0);
-		for (const step of rest) expect(step.if).toBe("steps.tested.outputs.skip != 'true'");
+	// A green run vouches for every check, so no step of it may be left out.
+	it.each(Object.entries(ci.jobs))("%s skips no step", (_, { steps = [] }) => {
+		expect(steps[0]?.uses).toStartWith("actions/checkout@");
+		expect(steps.length).toBeGreaterThan(1);
+		for (const step of steps) expect(step.if).toBeUndefined();
+	});
+
+	it("leaves out only the job that tests the template itself, and only in a project", () => {
+		const conditions = Object.entries(ci.jobs).flatMap(([id, job]) =>
+			job.if ? [[id, job.if]] : [],
+		);
+		expect(conditions).toEqual([["new-project", "github.repository == 'auditmos/effect-on-cf'"]]);
 	});
 });
 
@@ -91,7 +94,7 @@ describe("release workflow", () => {
 	it("releases a push to main, and only what passed the CI workflow", () => {
 		expect(release.on).toEqual({ push: { branches: ["main"] } });
 		expect(release.jobs.ci?.uses).toBe("./.github/workflows/ci.yml");
-		expect(release.jobs.release?.needs).toBe("ci");
+		expect(release.jobs.release?.needs).toEqual(["plan", "ci"]);
 	});
 
 	// GitHub refuses to start a run whose called workflow asks for more than this.

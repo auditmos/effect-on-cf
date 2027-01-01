@@ -306,18 +306,24 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). A p
 to `main` runs every check, then semantic-release tags a version and updates the
 changelog when a commit calls for one.
 
-Merging a pull request does not repeat its checks. Each CI job asks
-`scripts/tested-tree.ts` first, and skips its steps only when all of this holds:
+Merging a pull request does not repeat its checks. A CI run names the Git tree it tested
+in its step `Tested tree <sha>`. For a pull request that is the merge of its branch with
+`main`. On a push to `main`, the `Plan` job in `release.yml` runs
+`scripts/tested-tree.ts`, and the checks are skipped only when all of this holds:
 
-- The push ends with the merge of a pull request, and the merged commit has the same
-  Git tree as the pull request's head.
-- The head already contained `main`, and the base branch never changed, so CI tested
-  exactly those files.
-- The same job passed in every CI run on that head.
+- The pushed commit is the merge of one pull request from this repository.
+- A green CI run of that pull request tested exactly the tree that is now on `main`.
+- No CI run on its last commit failed, was cancelled or is still going.
+- Those runs can be no other pull request's: its base never changed, and no other pull
+  request from its branch was open at the same time.
 
-Otherwise, and when GitHub's API does not answer, every check runs. So does CI for a
-direct push and for every pull request. Update a pull request's branch before you merge
-it to get the faster release.
+Otherwise, and when GitHub's API does not answer, every check runs. A branch behind
+`main` is fine, as long as `main` did not move after the pull request's last CI run. If
+it did, update the branch before you merge, or the release runs every check again.
+
+A direct push runs every check, and waits about 10 seconds for `Plan` first. Every pull
+request runs every check too. The script and `release.yml` are the same in all five
+Auditmos templates: change one, change the others.
 
 | Workflow | When | Does |
 | --- | --- | --- |

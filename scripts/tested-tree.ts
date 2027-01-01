@@ -1,143 +1,198 @@
 /**
- * Says whether a job of .github/workflows/ci.yml already passed on exactly the
- * files a push brought to main, as the checks of the pull request it merges.
- * The job then skips its steps. Anything else, an error included, means: run them.
+ * Decides whether a push to main needs the CI checks again, for
+ * .github/workflows/release.yml. It does not when the merged pull request's own
+ * CI run was green on exactly the files that are now on main.
  *
- *   node scripts/tested-tree.ts "Checks"
+ * A run says what it tested in the name of a step of ci.yml, `Tested tree <sha>`:
+ * the git tree it checked out. For a pull request that is its merge with main as
+ * it was then, so a main that moved in between gives another tree.
  *
- * It runs before anything is installed, on the runner's own Node.js, so it
- * imports `node:` modules only and uses no syntax that Node.js cannot strip.
+ * A run writes that name itself, by the ci.yml of its own merge. So it counts only
+ * when it can be no other pull request's: one from the same commit into a branch
+ * with a weaker ci.yml could otherwise vouch for any tree.
+ *
+ * Anything else answers "run the checks": a direct push, a pull request from a
+ * fork, a run that is red, cancelled or still going, an API error.
+ *
+ * The same file in all five templates (tstack-on-cf, hono-on-cf, saas-on-cf,
+ * astro-on-cf, effect-on-cf): change one, change the others.
+ *
+ *   node scripts/tested-tree.ts    writes `tested=true|false` to $GITHUB_OUTPUT
+ *
+ * It runs before anything is installed, on the runner's own Node.js: built-ins
+ * only, and no import of another script.
  */
 
-import { appendFileSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-export type Verdict =
-	| { readonly kind: "tested"; readonly run: string }
-	| { readonly kind: "untested"; readonly reason: string };
+/** More than this would be a second page: not looked at, so not trusted. */
+const PER_PAGE = 100;
+const SHA = /^[0-9a-f]{40,64}$/;
+/** The pull request had another base, whose ci.yml its run may have used. */
+const BASE_MOVED = ["base_ref_changed", "automatic_base_change_succeeded", "base_ref_force_pushed"];
+const TESTED_TREE = /^Tested tree ([0-9a-f]{40,64})$/;
 
-/** Reads a path of the repository's REST API, such as `commits/main`. */
-export type Get = (path: string) => Promise<unknown>;
+export interface Push {
+	commit: string;
+	/** The git tree of `commit`. */
+	tree: string;
+	branch: string;
+}
+
+export interface Verdict {
+	tested: boolean;
+	reason: string;
+}
+
+/** GETs a path under `/repos/{owner}/{repo}/`; throws when the answer is not a 2xx. */
+export type GetJson = (path: string) => Promise<unknown>;
 
 interface Pull {
 	number: number;
+	created_at: string;
+	updated_at: string;
+	closed_at: string | null;
 	merged_at: string | null;
 	merge_commit_sha: string | null;
-	head: { sha: string };
+	base: { ref: string; repo: { id: number } };
+	head: { sha: string; ref: string; repo: { id: number; owner: { login: string } } | null };
 }
-interface Commit {
-	commit: { tree: { sha: string } };
-}
+
 interface Run {
 	id: number;
-	status: string;
-	html_url: string;
-}
-interface Job {
-	name: string;
+	event: string;
+	status: string | null;
 	conclusion: string | null;
+	created_at: string;
+	head_branch: string | null;
+	head_repository: { id: number } | null;
 }
 
-const PAGE = 100;
-/** After one of these, a run may have tested the head merged into something other than its base. */
-const BASE_MOVED = ["base_ref_changed", "automatic_base_change_succeeded", "base_ref_force_pushed"];
+interface Job {
+	conclusion: string | null;
+	steps?: { name: string; conclusion: string | null }[];
+}
 
-const untested = (reason: string): Verdict => ({ kind: "untested", reason });
+const checks = (reason: string): Verdict => ({ tested: false, reason });
 
-/** Whether the job passed in every run that had it, and in one at least. */
-async function passedInEvery(get: Get, runs: readonly Run[], job: string): Promise<Verdict> {
-	let passed: string | undefined;
-	for (const run of runs) {
-		if (run.status !== "completed") return untested(`${run.html_url} has not finished`);
-		const { jobs } = (await get(`actions/runs/${run.id}/jobs?per_page=${PAGE}`)) as { jobs: Job[] };
+/**
+ * The one tree a green run names. A job may be skipped: ci.yml skips one only by
+ * repository, so a push would skip it too.
+ */
+function treeOf(jobs: Job[]): string | undefined {
+	if (jobs.some(({ conclusion }) => conclusion !== "success" && conclusion !== "skipped")) {
+		return undefined;
+	}
+	const trees = jobs
+		.flatMap(({ steps = [] }) => steps)
+		.filter(({ conclusion }) => conclusion === "success")
+		.flatMap(({ name }) => TESTED_TREE.exec(name)?.[1] ?? []);
+	return trees.length === 1 ? trees[0] : undefined;
+}
+
+/** Why a CI run on the pull request's last commit may be another one's, if it may. */
+async function doubtAbout(pull: Pull, runs: Run[], get: GetJson): Promise<string | undefined> {
+	const { number, head, created_at } = pull;
+	const events = (await get(`issues/${number}/events?per_page=${PER_PAGE}`)) as { event: string }[];
+	if (events.length >= PER_PAGE || events.some(({ event }) => BASE_MOVED.includes(event))) {
+		return `the base of #${number} may have changed`;
+	}
+	const foreign = runs.find(
+		(run) => run.head_branch !== head.ref || run.head_repository?.id !== head.repo?.id,
+	);
+	if (foreign) return `run ${foreign.id} is of another branch than #${number}`;
+
+	// Times are ISO 8601 in UTC, so they compare as text.
+	const older = runs.find((run) => run.event === "pull_request" && run.created_at < created_at);
+	if (older) return `run ${older.id} is older than #${number}`;
+
+	// With no other pull request open from this branch since, every run is this one's.
+	const from = encodeURIComponent(`${head.repo?.owner.login}:${head.ref}`);
+	const siblings = (await get(
+		`pulls?state=all&head=${from}&sort=updated&direction=desc&per_page=${PER_PAGE}`,
+	)) as Pull[];
+	const beside = siblings.find(
+		(each) => each.number !== number && (!each.closed_at || each.closed_at >= created_at),
+	);
+	if (beside) return `#${beside.number} was open from the same branch as #${number}`;
+	const last = siblings[PER_PAGE - 1];
+	return last && last.updated_at >= created_at
+		? `#${number} has too many pull requests beside it to read`
+		: undefined;
+}
+
+/** What the CI runs of a merged pull request say about `tree`, all of them together. */
+async function readRuns(pr: string, runs: Run[], tree: string, get: GetJson): Promise<Verdict> {
+	let green: number | undefined;
+	for (const { id, event, status, conclusion } of runs) {
+		if (status !== "completed") return checks(`run ${id} of ${pr} has not finished`);
+		const { jobs, total_count } = (await get(`actions/runs/${id}/jobs?per_page=${PER_PAGE}`)) as {
+			jobs: Job[];
+			total_count: number;
+		};
 		// A bot's `pull_request` run that nobody approved has no jobs, and says nothing.
-		for (const { conclusion } of jobs.filter(({ name }) => name === job)) {
-			if (conclusion !== "success") return untested(`"${job}" ended as ${conclusion} once`);
-			passed = run.html_url;
-		}
+		if (total_count === 0) continue;
+		// Every one of them: a commit that passed once and failed once is not green.
+		if (conclusion !== "success") return checks(`run ${id} of ${pr} ended as ${conclusion}`);
+		const ofPull = event === "pull_request" || event === "workflow_dispatch";
+		if (ofPull && total_count === jobs.length && treeOf(jobs) === tree) green = id;
 	}
-	return passed
-		? { kind: "tested", run: passed }
-		: untested(`"${job}" never ran on the pull request`);
+	if (green === undefined) return checks(`no green run of ${pr} tested tree ${tree}`);
+	return { tested: true, reason: `run ${green} of ${pr} passed on tree ${tree}` };
 }
 
-export async function findTestedRun(
-	get: Get,
-	push: { readonly before: string; readonly after: string; readonly job: string },
-): Promise<Verdict> {
-	const { before, after, job } = push;
-	const pulls = (await get(`commits/${after}/pulls?per_page=${PAGE}`)) as Pull[];
-	const pull = pulls.find((each) => each.merged_at && each.merge_commit_sha === after);
-	if (!pull) return untested("the push does not end with the merge of a pull request");
+async function decide({ commit, tree, branch }: Push, get: GetJson): Promise<Verdict> {
+	if (!SHA.test(commit) || !SHA.test(tree)) return checks("the push has no readable commit");
 
-	const head = pull.head.sha;
-	const [pushed, proposed, comparison, sharing, events, { total_count, workflow_runs }] =
-		(await Promise.all([
-			get(`commits/${after}`),
-			get(`commits/${head}`),
-			get(`compare/${before}...${head}?per_page=1`),
-			get(`commits/${head}/pulls?per_page=${PAGE}`),
-			get(`issues/${pull.number}/events?per_page=${PAGE}`),
-			get(`actions/workflows/ci.yml/runs?head_sha=${head}&per_page=${PAGE}`),
-		])) as [
-			Commit,
-			Commit,
-			{ status: string },
-			Pull[],
-			{ event: string }[],
-			{ total_count: number; workflow_runs: Run[] },
-		];
+	const pulls = (await get(`commits/${commit}/pulls?per_page=${PER_PAGE}`)) as Pull[];
+	const merged = pulls.filter(
+		(each) => each.merged_at && each.merge_commit_sha === commit && each.base.ref === branch,
+	);
+	const [pull] = merged;
+	if (!pull || merged.length !== 1) return checks("the commit is not one merged pull request");
+	const pr = `#${pull.number}`;
+	if (pull.head.repo?.id !== pull.base.repo.id) return checks(`${pr} is from a fork`);
 
-	const tree = pushed.commit.tree.sha;
-	if (!tree || tree !== proposed.commit.tree.sha) {
-		return untested(`the files differ from those of pull request #${pull.number}`);
-	}
-	// A pull request is tested merged into its base. That is the head's own tree
-	// only when the head already contains the base.
-	if (comparison.status !== "ahead") {
-		return untested(`pull request #${pull.number} was behind main`);
-	}
-	if (sharing.some(({ number }) => number !== pull.number)) {
-		return untested(`another pull request has the head of #${pull.number}`);
-	}
-	if (events.length >= PAGE || events.some(({ event }) => BASE_MOVED.includes(event))) {
-		return untested(`the base of pull request #${pull.number} may have changed`);
-	}
-	if (total_count !== workflow_runs.length) return untested("there are too many runs to read");
-	return passedInEvery(get, workflow_runs, job);
+	const { workflow_runs, total_count } = (await get(
+		`actions/workflows/ci.yml/runs?head_sha=${pull.head.sha}&per_page=${PER_PAGE}`,
+	)) as { workflow_runs: Run[]; total_count: number };
+	if (total_count !== workflow_runs.length) return checks(`${pr} has too many CI runs to read`);
+	const doubt = await doubtAbout(pull, workflow_runs, get);
+	return doubt ? checks(doubt) : readRuns(pr, workflow_runs, tree, get);
 }
 
-const fromGitHub: Get = async (path) => {
-	const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN } = process.env;
-	const response = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/${path}`, {
-		headers: {
-			accept: "application/vnd.github+json",
-			authorization: `Bearer ${GITHUB_TOKEN}`,
-			"x-github-api-version": "2022-11-28",
-		},
-		signal: AbortSignal.timeout(10_000),
-	});
-	if (!response.ok) throw new Error(`GitHub answered ${response.status} for ${path}`);
-	return response.json();
-};
+/** Never rejects: what cannot be read has not been shown to be tested. */
+export async function testedTree(push: Push, get: GetJson): Promise<Verdict> {
+	try {
+		return await decide(push, get);
+	} catch (error) {
+		return checks(`could not tell: ${error instanceof Error ? error.message : String(error)}`);
+	}
+}
 
 async function main(): Promise<void> {
-	const { GITHUB_EVENT_PATH = "", GITHUB_OUTPUT = "", GITHUB_SHA = "" } = process.env;
-	const job = process.argv[2];
-	if (!job) throw new Error("Name the job, as ci.yml does");
-	const { before } = JSON.parse(readFileSync(GITHUB_EVENT_PATH, "utf8")) as { before: string };
-	const verdict = await findTestedRun(fromGitHub, { before, after: GITHUB_SHA, job });
-	if (verdict.kind === "tested") {
-		appendFileSync(GITHUB_OUTPUT, "skip=true\n");
-		console.log(`::notice title=${job} skipped::The same files passed in ${verdict.run}`);
-	} else {
-		console.log(`Running every step: ${verdict.reason}.`);
-	}
+	const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN } = process.env;
+	const { GITHUB_SHA = "", GITHUB_REF_NAME = "", GITHUB_OUTPUT } = process.env;
+	const get: GetJson = async (path) => {
+		const response = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/${path}`, {
+			headers: {
+				accept: "application/vnd.github+json",
+				authorization: `Bearer ${GITHUB_TOKEN}`,
+			},
+			signal: AbortSignal.timeout(10_000),
+		});
+		if (!response.ok) throw new Error(`GET ${path} answered ${response.status}`);
+		return response.json();
+	};
+	const tree = execFileSync("git", ["rev-parse", `${GITHUB_SHA}^{tree}`], {
+		encoding: "utf8",
+	}).trim();
+	const push = { commit: GITHUB_SHA, tree, branch: GITHUB_REF_NAME };
+	const { tested, reason } = await testedTree(push, get);
+	console.log(`${tested ? "Skipping the checks" : "Running every check"}: ${reason}`);
+	if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `tested=${tested}\n`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-	main().catch((error: Error) => {
-		console.error(`Running every step: ${error.message}`);
-		process.exitCode = 1;
-	});
-}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
