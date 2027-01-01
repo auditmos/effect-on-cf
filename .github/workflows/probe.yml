@@ -1,0 +1,35 @@
+name: Probe
+on:
+  push:
+    branches: [ci/faster-checks]
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+env:
+  SKIP_SIMPLE_GIT_HOOKS: "1"
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+  after:
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "ran after ci"
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node --version; nproc
+          echo '{"before":"881cbc2"}' > "$RUNNER_TEMP/event.json"
+          GITHUB_EVENT_PATH="$RUNNER_TEMP/event.json" GITHUB_SHA=562b519bb70379b3749589bfd0b7f28e732dcd12 node scripts/tested-tree.ts "Checks"
+          cat "$GITHUB_OUTPUT"
