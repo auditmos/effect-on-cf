@@ -80,6 +80,13 @@ export const getAccount = (id: string) =>
 		}),
 	);
 
+/** Holds the accounts until the transaction ends, in one order, so two callers never deadlock. */
+export const lockAccounts = (ids: ReadonlyArray<string>) =>
+	Effect.gen(function* () {
+		const sql = yield* Database;
+		yield* sql`SELECT id FROM users WHERE ${sql.in("id", ids)} ORDER BY id FOR UPDATE`;
+	}).pipe(Effect.orDie);
+
 /** The users table has one foreign key: a broken constraint is a group that does not exist. */
 const unknownGroup =
 	(groupId: number | null) =>

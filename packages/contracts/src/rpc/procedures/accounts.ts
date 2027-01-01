@@ -10,6 +10,7 @@ import {
 	ApiKeyNotFoundError,
 	DatabaseConnectionError,
 	EmailSchema,
+	Forbidden,
 	OwnAccountError,
 	PasswordLinkExpiredError,
 	PasswordLinkKindSchema,
@@ -88,21 +89,29 @@ const inviteUser = Rpc.make("inviteUser", {
 	error: Schema.Union([AccountExistsError, AccessGroupNotFoundError, DatabaseConnectionError]),
 }).annotate(RequiredAccess, "admin");
 
+/** `Forbidden` once more: another admin may have ended the caller's own access meanwhile. */
+const actOnError = Schema.Union([
+	Forbidden,
+	OwnAccountError,
+	AccountNotFoundError,
+	DatabaseConnectionError,
+]);
+
 /** Ends the account's password and sessions, if it has them, and its earlier links. */
 const renewPasswordLink = Rpc.make("renewPasswordLink", {
 	payload: Schema.Struct({ userId }),
 	success: IssuedLinkSchema,
-	error: Schema.Union([OwnAccountError, AccountNotFoundError, DatabaseConnectionError]),
+	error: actOnError,
 }).annotate(RequiredAccess, "admin");
 
 const setRole = Rpc.make("setRole", {
 	payload: Schema.Struct({ userId, role: RoleSchema }),
-	error: Schema.Union([OwnAccountError, AccountNotFoundError, DatabaseConnectionError]),
+	error: actOnError,
 }).annotate(RequiredAccess, "admin");
 
 const setBlocked = Rpc.make("setBlocked", {
 	payload: Schema.Struct({ userId, blocked: Schema.Boolean }),
-	error: Schema.Union([OwnAccountError, AccountNotFoundError, DatabaseConnectionError]),
+	error: actOnError,
 }).annotate(RequiredAccess, "admin");
 
 const setAccessGroup = Rpc.make("setAccessGroup", {

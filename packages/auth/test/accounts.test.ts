@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { fileURLToPath } from "node:url";
-import type { Database } from "@repo/db/database";
+import { Database } from "@repo/db/database";
 import { AccountQueries } from "@repo/db/queries";
 import { Effect, Option } from "effect";
 import { startTestPostgres } from "../../db/test/support/postgres";
@@ -14,6 +14,7 @@ import {
 	setBlocked,
 	setRole,
 } from "../src";
+import { type Db, origin, PASSWORD, secret, signedUpAdmin } from "./support/admin";
 
 let postgres: Awaited<ReturnType<typeof startTestPostgres>>;
 beforeAll(async () => {
@@ -23,13 +24,9 @@ afterAll(async () => {
 	await postgres?.stop();
 });
 
-const secret = "test-secret-with-at-least-32-characters";
-const origin = "https://panel.test";
 const ADMIN = "admin@example.com";
 const MEMBER = "member@example.com";
-const PASSWORD = "correct horse";
 
-type Db = Parameters<Parameters<typeof postgres.withDatabase>[0]>[0];
 let client = 0;
 
 const clientOf = (db: Db) => {
@@ -116,7 +113,7 @@ it("stores no readable token, and refuses a replaced, expired or short-password 
 		const { setPassword, tag } = clientOf(db);
 		const first = await db.run(invite(MEMBER));
 		const id = await idOf(db, MEMBER);
-		const second = await db.run(renewPasswordLink("admin", id));
+		const second = await db.run(renewPasswordLink(await signedUpAdmin(db), id));
 		expect(second.kind).toBe("invite");
 		expect(await tag(passwordLinkOwner(first.token))).toBe("PasswordLinkExpiredError");
 		expect((await setPassword(first.token)).status).toBe(400);
@@ -124,7 +121,7 @@ it("stores no readable token, and refuses a replaced, expired or short-password 
 
 		await db.run(
 			Effect.gen(function* () {
-				const sql = yield* (yield* Effect.promise(() => import("@repo/db/database"))).Database;
+				const sql = yield* Database;
 				const stored = JSON.stringify(yield* sql`SELECT * FROM verifications`);
 				expect(stored).not.toContain(second.token);
 				yield* sql`UPDATE verifications SET expires_at = now() - interval '1 second'`;
@@ -141,11 +138,11 @@ it("ends the password and the sessions at once when an admin issues a new link",
 		const { cookie } = await signIn(MEMBER);
 		const id = await idOf(db, MEMBER);
 
-		const link = await db.run(renewPasswordLink("admin", id));
+		const link = await db.run(renewPasswordLink(await signedUpAdmin(db), id));
 		expect(link.kind).toBe("reset");
 		expect(await session(cookie)).toEqual(Option.none());
 		expect((await signIn(MEMBER)).response.status).toBe(401);
-		expect((await db.run(AccountQueries.listAccounts))[0]?.password).toBe("reset");
+		expect(await db.run(AccountQueries.getAccount(id))).toMatchObject({ password: "reset" });
 
 		expect((await setPassword(link.token, "battery staple")).status).toBe(200);
 		expect((await signIn(MEMBER, "battery staple")).response.status).toBe(200);
@@ -166,18 +163,18 @@ it("keeps a blocked account out, its old sessions included", () =>
 		expect(await refused.response.json()).toMatchObject({ code: "ACCOUNT_BLOCKED" });
 		expect(refused.cookie).not.toContain("session_token");
 
-		await db.run(setBlocked("admin", id, false));
+		const actor = await signedUpAdmin(db);
+		await db.run(setBlocked(actor, id, false));
 		expect((await signIn(MEMBER)).response.status).toBe(200);
-		await db.run(setBlocked("admin", id, true));
-		await db.run(setBlocked("admin", id, false));
+		await db.run(setBlocked(actor, id, true));
+		await db.run(setBlocked(actor, id, false));
 		expect(await session(cookie)).toEqual(Option.none());
 	}));
 
 it("refuses to block, demote or reset the account one acts as, and a taken address", () =>
 	postgres.withDatabase(async (db) => {
 		const { tag } = clientOf(db);
-		await db.run(createAdmin({ email: ADMIN, reset: false }));
-		const id = await idOf(db, ADMIN);
+		const id = await signedUpAdmin(db);
 		expect(await tag(setBlocked(id, id, true))).toBe("OwnAccountError");
 		expect(await tag(setRole(id, id, "user"))).toBe("OwnAccountError");
 		expect(await tag(renewPasswordLink(id, id))).toBe("OwnAccountError");
@@ -256,3 +253,56 @@ it(
 		}),
 	30_000,
 );
+
+it("keeps an admin who can sign in when two act on each other at once", () =>
+	postgres.withDatabase(async (db) => {
+		const first = await signedUpAdmin(db, "first@example.com");
+		const second = await signedUpAdmin(db, "second@example.com");
+		const { tag } = clientOf(db);
+		const changes = [
+			(actor: string, other: string) => setRole(actor, other, "user"),
+			(actor: string, other: string) => setBlocked(actor, other, true),
+			renewPasswordLink,
+		];
+		for (const change of changes) {
+			const changed = Promise.withResolvers<void>();
+			// The first change stays uncommitted while the second one starts.
+			const slow = db.run(
+				Effect.gen(function* () {
+					const sql = yield* Database;
+					return yield* sql.withTransaction(
+						Effect.gen(function* () {
+							yield* change(first, second);
+							changed.resolve();
+							yield* Effect.sleep("300 millis");
+						}),
+					);
+				}),
+			);
+			await changed.promise;
+			expect(await tag(change(second, first))).toBe("Forbidden");
+			await slow;
+			expect(
+				Option.getOrThrow(await db.run(AccountQueries.findAccountByEmail("first@example.com"))),
+			).toMatchObject({
+				role: "admin",
+				blocked: false,
+				password: "set",
+			});
+			// Back to two working admins for the next change.
+			await signedUpAdmin(db, "second@example.com");
+		}
+	}));
+
+it("lets only a working admin act on another account", () =>
+	postgres.withDatabase(async (db) => {
+		const { tag } = clientOf(db);
+		await db.run(invite(MEMBER));
+		const member = await idOf(db, MEMBER);
+		await db.run(inviteUser({ email: "new@example.com", role: "admin", accessGroupId: null }));
+		const invited = await idOf(db, "new@example.com");
+		for (const actor of [member, invited, "nobody"]) {
+			const target = actor === member ? invited : member;
+			expect(await tag(setRole(actor, target, "user"))).toBe("Forbidden");
+		}
+	}));

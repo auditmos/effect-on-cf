@@ -95,7 +95,7 @@ All of it is built: an admin created from the command line, one-time password li
 
 - `pnpm run admin:create --email a@b.co --url https://app.example.com` writes to the database in `DATABASE_URL` and prints a link. Without `--url` it works only on a local database. For an account that has a password it needs `--reset`: the way back when no admin can sign in.
 - An admin adds a user on `/users` and passes the link on. The template sends no email. The link sets the password, once. An invitation lasts 72 hours, a new password 1 hour, and a new link cancels the earlier one.
-- A new link for an account with a password ends that password and its sessions at once. Blocking ends the sessions too. Nobody can block, demote or reset their own account, so an admin always remains.
+- A new link for an account with a password ends that password and its sessions at once. Blocking ends the sessions too. Nobody can block, demote or reset their own account, and only an admin who can still sign in may do it to others, so such an admin always remains, also when two act on each other at once.
 - A session lasts 7 days from signing in. There is no public sign-up and no "forgot password" form: an admin issues the link.
 - Password guesses are limited per address, to 3 in 10 seconds. The count is in the isolate's memory, so it slows an attack down and does not stop one from many places. A project that needs more adds a Cloudflare rate limiting rule on `/api/auth/*`.
 

@@ -13,6 +13,7 @@ import {
 	setRole,
 } from "../src";
 import { findApiKeyUser } from "../src/api-keys";
+import { type Db, signedUpAdmin } from "./support/admin";
 
 let postgres: Awaited<ReturnType<typeof startTestPostgres>>;
 beforeAll(async () => {
@@ -21,8 +22,6 @@ beforeAll(async () => {
 afterAll(async () => {
 	await postgres?.stop();
 });
-
-type Db = Parameters<Parameters<typeof postgres.withDatabase>[0]>[0];
 
 /** An account in a group that reads projects. */
 const member = async (db: Db, email = "member@example.com") => {
@@ -41,6 +40,7 @@ const tag = <A, E extends { readonly _tag: string }, R>(program: Effect.Effect<A
 it("acts as its account, whose role, group and block hold from the next request", () =>
 	postgres.withDatabase(async (db) => {
 		const userId = await member(db);
+		const admin = await signedUpAdmin(db);
 		const key = await db.run(issueApiKey({ userId, name: "Reports" }));
 		const user = () => db.run(findApiKeyUser(key));
 		const account = { id: userId, email: "member@example.com" };
@@ -50,13 +50,13 @@ it("acts as its account, whose role, group and block hold from the next request"
 
 		await db.run(setAccessGroup(userId, null));
 		expect(await user()).toEqual(Option.some({ ...account, role: "user", permissions: [] }));
-		await db.run(setRole("admin", userId, "admin"));
+		await db.run(setRole(admin, userId, "admin"));
 		expect(await user()).toMatchObject(Option.some({ role: "admin" }));
 
-		await db.run(setBlocked("admin", userId, true));
+		await db.run(setBlocked(admin, userId, true));
 		expect(await user()).toEqual(Option.none());
-		await db.run(setBlocked("admin", userId, false));
-		await db.run(renewPasswordLink("admin", userId));
+		await db.run(setBlocked(admin, userId, false));
+		await db.run(renewPasswordLink(admin, userId));
 		expect(Option.isSome(await user())).toBe(true);
 	}));
 

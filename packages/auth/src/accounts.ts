@@ -1,13 +1,27 @@
 import { randomUUID } from "node:crypto";
 import { AccountQueries } from "@repo/db/queries";
-import { OwnAccountError, type Role } from "@repo/domain";
+import { Forbidden, OwnAccountError, type Role } from "@repo/domain";
 import { Data, Effect, Option } from "effect";
 import { issueLink } from "./password-links";
 import { transaction } from "./transaction";
 
-/** Nobody does this to the account they act as, so an admin always remains. */
-const notOwn = (actorId: string, userId: string) =>
-	actorId === userId ? Effect.fail(new OwnAccountError()) : Effect.void;
+/**
+ * The account an admin acts on. Never their own, and only while they can still
+ * sign in themselves, so such an admin always remains. Both accounts stay
+ * locked: of two admins who act on each other at once, the second is refused.
+ */
+const actOn = (actorId: string, userId: string) =>
+	Effect.gen(function* () {
+		if (actorId === userId) return yield* new OwnAccountError();
+		yield* AccountQueries.lockAccounts([actorId, userId]);
+		const actor = yield* AccountQueries.getAccount(actorId).pipe(
+			Effect.catchTag("AccountNotFoundError", () => new Forbidden()),
+		);
+		if (actor.role !== "admin" || actor.blocked || actor.password !== "set") {
+			return yield* new Forbidden();
+		}
+		return yield* AccountQueries.getAccount(userId);
+	});
 
 /** Adds an account with no password, and the link its owner sets one with. */
 export const inviteUser = (input: {
@@ -34,24 +48,19 @@ const renewLink = ({ id, password }: AccountQueries.Account) =>
 	});
 
 export const renewPasswordLink = (actorId: string, userId: string) =>
-	Effect.gen(function* () {
-		yield* notOwn(actorId, userId);
-		return yield* renewLink(yield* AccountQueries.getAccount(userId));
-	}).pipe(transaction);
+	actOn(actorId, userId).pipe(Effect.flatMap(renewLink), transaction);
 
 /** Holds from the account's next request, as its sessions end and no longer count. */
 export const setBlocked = (actorId: string, userId: string, blocked: boolean) =>
 	Effect.gen(function* () {
-		yield* notOwn(actorId, userId);
-		yield* AccountQueries.getAccount(userId);
+		yield* actOn(actorId, userId);
 		yield* AccountQueries.setBlocked(userId, blocked);
 		if (blocked) yield* AccountQueries.endSessions(userId);
 	}).pipe(transaction);
 
 export const setRole = (actorId: string, userId: string, role: Role) =>
 	Effect.gen(function* () {
-		yield* notOwn(actorId, userId);
-		yield* AccountQueries.getAccount(userId);
+		yield* actOn(actorId, userId);
 		yield* AccountQueries.setRole(userId, role);
 	}).pipe(transaction);
 
