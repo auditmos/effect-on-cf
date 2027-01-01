@@ -306,6 +306,19 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). A p
 to `main` runs every check, then semantic-release tags a version and updates the
 changelog when a commit calls for one.
 
+Merging a pull request does not repeat its checks. Each CI job asks
+`scripts/tested-tree.ts` first, and skips its steps only when all of this holds:
+
+- The push ends with the merge of a pull request, and the merged commit has the same
+  Git tree as the pull request's head.
+- The head already contained `main`, and the base branch never changed, so CI tested
+  exactly those files.
+- The same job passed in every CI run on that head.
+
+Otherwise, and when GitHub's API does not answer, every check runs. So does CI for a
+direct push and for every pull request. Update a pull request's branch before you merge
+it to get the faster release.
+
 | Workflow | When | Does |
 | --- | --- | --- |
 | `deps-update.yml` | Mondays | Opens a pull request with minor and patch updates |
@@ -401,7 +414,9 @@ effect-on-cf/
 | `pnpm run clean` | Remove package `dist` folders |
 
 GitHub Actions runs lint, build, types, the migration check, tests and knip on every
-pull request, and again before a release.
+pull request, and before a release unless the merged pull request passed them on the
+same files. `pnpm test` runs the test files in parallel, one worker per CPU core, each
+file in its own global scope.
 
 ## Working with agents
 
