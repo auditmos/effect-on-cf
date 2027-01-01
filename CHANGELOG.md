@@ -1,3 +1,10 @@
+# [1.1.0](https://github.com/auditmos/effect-on-cf/compare/v1.0.0...v1.1.0) (2027-01-01)
+
+
+### Features
+
+* add login, users, access groups and API keys ([c60eb74](https://github.com/auditmos/effect-on-cf/commit/c60eb7414a4a27a14e7bba48a6eb6e2306b4fb9c))
+
 # 1.0.0 (2026-12-29)
 
 
