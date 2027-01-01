@@ -10,6 +10,8 @@ const workflow = (name: string): string => readFileSync(join(WORKFLOWS, name), "
 const FILES = readdirSync(WORKFLOWS).filter((name) => name.endsWith(".yml"));
 
 interface Step {
+	id?: string;
+	if?: string;
 	name?: string;
 	run?: string;
 	uses?: string;
@@ -20,7 +22,16 @@ interface Workflow {
 	on: Record<string, unknown>;
 	env?: Record<string, string>;
 	permissions?: Record<string, string>;
-	jobs: Record<string, { name?: string; needs?: string; uses?: string; steps?: Step[] }>;
+	jobs: Record<
+		string,
+		{
+			name?: string;
+			needs?: string;
+			permissions?: Record<string, string>;
+			uses?: string;
+			steps?: Step[];
+		}
+	>;
 }
 const load = (name: string): Workflow => parse(workflow(name)) as Workflow;
 const runs = (steps: Step[] = []): string[] => steps.flatMap((step) => step.run ?? []);
@@ -42,6 +53,7 @@ describe("CI workflow", () => {
 	it("runs every check in the job `checks`, in one order", () => {
 		expect(ci.jobs.checks?.name).toBe("Checks");
 		expect(runs(ci.jobs.checks?.steps)).toEqual([
+			'node scripts/tested-tree.ts "Checks"',
 			"pnpm install --frozen-lockfile",
 			"pnpm peers check",
 			"pnpm run lint:ci",
@@ -54,8 +66,22 @@ describe("CI workflow", () => {
 	});
 
 	it("only reads the repository, and needs no secret", () => {
-		expect(ci.permissions).toEqual({ contents: "read" });
+		expect(ci.permissions).toEqual({ contents: "read", actions: "read", "pull-requests": "read" });
 		expect(workflow("ci.yml")).not.toContain("secrets.");
+	});
+
+	// Anything but a push to main runs every step, whatever the script says.
+	it.each(Object.entries(ci.jobs))("%s skips only what the script found tested", (_, job) => {
+		const [checkout, tested, ...rest] = job.steps ?? [];
+		expect(checkout?.uses).toStartWith("actions/checkout@");
+		expect(tested).toMatchObject({
+			id: "tested",
+			if: "github.event_name == 'push'",
+			"continue-on-error": true,
+			run: `node scripts/tested-tree.ts "${job.name}"`,
+		});
+		expect(rest.length).toBeGreaterThan(0);
+		for (const step of rest) expect(step.if).toBe("steps.tested.outputs.skip != 'true'");
 	});
 });
 
@@ -66,6 +92,11 @@ describe("release workflow", () => {
 		expect(release.on).toEqual({ push: { branches: ["main"] } });
 		expect(release.jobs.ci?.uses).toBe("./.github/workflows/ci.yml");
 		expect(release.jobs.release?.needs).toBe("ci");
+	});
+
+	// GitHub refuses to start a run whose called workflow asks for more than this.
+	it("grants the CI workflow what it asks for", () => {
+		expect(release.jobs.ci?.permissions).toEqual(load("ci.yml").permissions);
 	});
 });
 

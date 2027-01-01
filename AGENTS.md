@@ -57,14 +57,18 @@ pnpm run cf-typegen
 ## Before you say it is done
 
 Run `lint`, `build`, `types`, `db:check`, `test` and `knip`. CI runs the same list in
-the job `Checks`, then most of it on a project made with `init-project`.
+the job `Checks`, and most of it on a project made with `init-project` in the job
+`New project`. Test files run in parallel, so a test may not rely on another file, a
+fixed port or a fixed wait.
 
 ## Commits and releases
 
 Commits follow Conventional Commits. A push to `main` runs
 `.github/workflows/release.yml`: the CI checks, then semantic-release, which cuts a
 release for `feat:`, `fix:`, `perf:`, `revert:` and `refactor:` and none for other
-types. The hooks run `lint:ci` before a commit, and `types` and `knip` before a push.
+types. A job of those checks skips its steps when it passed on the same Git tree in the
+pull request just merged: `scripts/tested-tree.ts` decides, and any doubt means they
+run. A new step in `.github/workflows/ci.yml` needs the same `if:` as the others. The hooks run `lint:ci` before a commit, and `types` and `knip` before a push.
 
 ## Documentation
 

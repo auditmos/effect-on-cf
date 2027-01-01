@@ -256,6 +256,18 @@ it(
 	30_000,
 );
 
+/** Ends once another connection waits for a lock that this transaction holds. */
+const untilItBlocks = Effect.gen(function* () {
+	const sql = yield* Database;
+	for (let poll = 0; poll < 100; poll++) {
+		const waiting =
+			yield* sql`SELECT pid FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`;
+		if (waiting.length > 0) return;
+		yield* Effect.sleep("20 millis");
+	}
+	return yield* Effect.die("No other change waited for this one");
+});
+
 it("keeps an admin who can sign in when two act on each other at once", () =>
 	postgres.withDatabase(async (db) => {
 		const first = await signedUpAdmin(db, "first@example.com");
@@ -268,7 +280,7 @@ it("keeps an admin who can sign in when two act on each other at once", () =>
 		];
 		for (const change of changes) {
 			const changed = Promise.withResolvers<void>();
-			// The first change stays uncommitted while the second one starts.
+			// The first change stays uncommitted until the second one waits for it.
 			const slow = db.run(
 				Effect.gen(function* () {
 					const sql = yield* Database;
@@ -276,7 +288,7 @@ it("keeps an admin who can sign in when two act on each other at once", () =>
 						Effect.gen(function* () {
 							yield* change(first, second);
 							changed.resolve();
-							yield* Effect.sleep("300 millis");
+							yield* untilItBlocks;
 						}),
 					);
 				}),
