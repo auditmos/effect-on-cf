@@ -1,3 +1,15 @@
+# [1.2.0](https://github.com/auditmos/effect-on-cf/compare/v1.1.0...v1.2.0) (2027-01-01)
+
+
+### Bug Fixes
+
+* keep a working admin when two act on each other at once ([d74fd77](https://github.com/auditmos/effect-on-cf/commit/d74fd77f81af89ddb7cb1a9947f1e6a8734b00be))
+
+
+### Features
+
+* delete unused invitations, log access changes and secure the panel's pages ([f20363c](https://github.com/auditmos/effect-on-cf/commit/f20363c0b46a30d18435b04c9c0209228eaacf73))
+
 # [1.1.0](https://github.com/auditmos/effect-on-cf/compare/v1.0.0...v1.1.0) (2027-01-01)
 
 
