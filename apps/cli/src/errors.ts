@@ -1,4 +1,11 @@
-import { DatabaseConnectionError, UserCreationError, UserNotFoundError } from "@repo/domain";
+import { ApiKeyMissing } from "@repo/contracts/api";
+import {
+	DatabaseConnectionError,
+	Forbidden,
+	ProjectCreationError,
+	ProjectNotFoundError,
+	Unauthorized,
+} from "@repo/domain";
 import { Cause, Console, Data, Effect, Runtime, Schema } from "effect";
 import { CliError, CliOutput } from "effect/cli";
 import { HttpClient, HttpClientError } from "effect/http";
@@ -24,11 +31,31 @@ function describeFailure(error: unknown) {
 	return describeApiFailure(error);
 }
 
-function describeApiFailure(error: unknown) {
-	if (error instanceof UserNotFoundError) {
-		return new CliFailure({ exitCode: 3, message: "User not found." });
+function describeKeyFailure(error: unknown) {
+	if (error instanceof ApiKeyMissing) {
+		return new CliFailure({
+			exitCode: 2,
+			message: "Set API_KEY to an API key. An administrator creates one in the panel, on Users.",
+		});
 	}
-	if (error instanceof UserCreationError || error instanceof HttpApiError.BadRequestProblem) {
+	if (error instanceof Unauthorized) {
+		return new CliFailure({
+			exitCode: 4,
+			message: "The API key does not work: it is wrong or revoked, or its user is blocked.",
+		});
+	}
+	if (error instanceof Forbidden) {
+		return new CliFailure({ exitCode: 4, message: "The user of this API key may not do that." });
+	}
+}
+
+function describeApiFailure(error: unknown) {
+	const refusedKey = describeKeyFailure(error);
+	if (refusedKey) return refusedKey;
+	if (error instanceof ProjectNotFoundError) {
+		return new CliFailure({ exitCode: 3, message: "Project not found." });
+	}
+	if (error instanceof ProjectCreationError || error instanceof HttpApiError.BadRequestProblem) {
 		return new CliFailure({ exitCode: 4, message: "The API rejected the request." });
 	}
 	if (error instanceof DatabaseConnectionError) {

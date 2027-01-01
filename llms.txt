@@ -20,6 +20,7 @@
 - [domain](packages/domain/AGENTS.md): Schemas and typed errors
 - [contracts](packages/contracts/AGENTS.md): HTTP and RPC contracts
 - [db](packages/db/AGENTS.md): Drizzle schema, migrations and Effect SQL queries
+- [auth](packages/auth/AGENTS.md): Sign-in, accounts, password links and API keys
 - [cloudflare](packages/cloudflare/AGENTS.md): Worker adapter and typed bindings
 - [ai](packages/ai/AGENTS.md): AI operations and evals
 - [ui](packages/ui/AGENTS.md): React controls and design tokens

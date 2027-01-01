@@ -1,4 +1,9 @@
 export { connect } from "./connect.js";
 export { Database } from "./database.js";
-export { UserQueries } from "./queries/index.js";
-export { type NewUser, type User as DbUser, users } from "./schema/index.js";
+export {
+	AccessGroupQueries,
+	AccountQueries,
+	ApiKeyQueries,
+	ProjectQueries,
+} from "./queries/index.js";
+export { type NewProject, type Project as DbProject, projects } from "./schema/index.js";

@@ -18,12 +18,31 @@
     background: var(--repo-ui-primary-hover);
   }
 
+  .button[data-variant="secondary"] {
+    border-color: var(--repo-ui-control-border);
+    background: transparent;
+    color: var(--repo-ui-foreground);
+  }
+
+  .button[data-variant="secondary"]:not([data-disabled]):hover {
+    background: var(--repo-ui-muted);
+  }
+
+  .button[data-variant="danger"] {
+    background: var(--repo-ui-danger);
+    color: var(--repo-ui-on-danger);
+  }
+
+  .button[data-variant="danger"]:not([data-disabled]):hover {
+    background: var(--repo-ui-danger-hover);
+  }
+
   .button:focus-visible {
     outline: 2px solid var(--repo-ui-focus);
     outline-offset: 3px;
   }
 
-  .button[data-disabled] {
+  .button[data-variant][data-disabled] {
     background: var(--repo-ui-muted);
     color: var(--repo-ui-muted-foreground);
     cursor: not-allowed;

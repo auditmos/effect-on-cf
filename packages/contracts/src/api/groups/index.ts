@@ -6,4 +6,10 @@
  * @module
  */
 export { HealthGroup, type HealthResponse, HealthResponseSchema } from "./health";
-export { type User, UserSchema, UsersGroup, type UsersList, UsersListSchema } from "./users";
+export {
+	type Project,
+	ProjectSchema,
+	ProjectsGroup,
+	type ProjectsList,
+	ProjectsListSchema,
+} from "./projects";

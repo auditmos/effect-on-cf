@@ -3,17 +3,23 @@ import { bindings, defineConfig } from "cf/config";
 /** Set by `pnpm run init-project`, which looks for this exact line. */
 const projectName = "effect-on-cf";
 
-/** What every environment has in common. */
+/**
+ * What every environment has in common. `BETTER_AUTH_SECRET` signs the session
+ * cookies: each environment has its own, and `.dev.vars` holds the local one.
+ * The Hyperdrive configurations have caching turned off, or a revoked session
+ * could keep working for up to a minute.
+ */
 const shared = {
 	compatibilityDate: "2026-12-07",
 	compatibilityFlags: ["nodejs_compat"],
 	entrypoint: "./worker/index.ts",
 	assets: {
 		notFoundHandling: "single-page-application" as const,
-		// The Worker answers RPC requests; everything else is a static asset with SPA
-		// fallback. One origin for both lets the client call the relative path `/rpc`.
-		// The RPC client posts to the trailing-slash form.
-		runWorkerFirst: ["/rpc", "/rpc/"],
+		// The Worker answers RPC and sign-in requests; everything else is a static asset
+		// with SPA fallback. One origin for all lets the client use relative paths and
+		// keeps the session cookie on this host. The RPC client posts to the
+		// trailing-slash form.
+		runWorkerFirst: ["/rpc", "/rpc/", "/api/*"],
 	},
 	observability: {
 		// Every event while traffic is low. Lower the rate once volume gets expensive.
@@ -35,6 +41,7 @@ export default defineConfig(({ mode }) => {
 					...shared,
 					name: `${projectName}-react-app-dev`,
 					env: {
+						BETTER_AUTH_SECRET: bindings.secret(),
 						HYPERDRIVE: bindings.hyperdrive({
 							id: "your-dev-hyperdrive-id",
 							// The packages/db docker-compose database. Set
@@ -53,6 +60,7 @@ export default defineConfig(({ mode }) => {
 					name: `${projectName}-react-app-staging`,
 					// domains: ["staging.YOUR_DOMAIN.COM"],
 					env: {
+						BETTER_AUTH_SECRET: bindings.secret(),
 						HYPERDRIVE: bindings.hyperdrive({ id: "your-staging-hyperdrive-id" }),
 					},
 				},
@@ -64,6 +72,7 @@ export default defineConfig(({ mode }) => {
 					name: `${projectName}-react-app-production`,
 					// domains: ["app.YOUR_DOMAIN.COM"],
 					env: {
+						BETTER_AUTH_SECRET: bindings.secret(),
 						HYPERDRIVE: bindings.hyperdrive({ id: "your-production-hyperdrive-id" }),
 					},
 				},

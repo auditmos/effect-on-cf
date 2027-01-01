@@ -43,7 +43,7 @@ an old beta and does not resolve.
 
 - **Resolve or verify an API:** search the exported symbol:
   `rg "export (declare )?(const|class|interface) <Name>" node_modules/effect/src`
-- **Find idiomatic usage:** start with the working `users` example in `apps/` and
+- **Find idiomatic usage:** start with the working `projects` example in `apps/` and
   `packages/`, then `node_modules/effect/ai-docs/src/index.md` and
   `node_modules/effect/AGENTS.md`.
 - **Confirm an error or option shape** before constructing it.

@@ -20,12 +20,12 @@ tag, and decode returned rows with Effect Schema. The query's result schema
 can be checked against the row type inferred from the Drizzle table.
 
 ```ts
-import { UserQueries } from "@repo/db/queries"
+import { ProjectQueries } from "@repo/db/queries"
 
-const user = yield* UserQueries.findUserById(id)
+const project = yield* ProjectQueries.findProjectById(id)
 ```
 
-The API builds its router once. For each validated users request, it reads
+The API builds its router once. For each validated projects request, it reads
 Hyperdrive and calls `connect` to provide a PostgreSQL connection. Effect closes
 that connection with the request scope.
 
@@ -69,10 +69,10 @@ for an isolated database and `db.run` to provide a scoped connection to an Effec
 program. Use `test/support/seeds.ts` for typed fixture inserts.
 
 ```ts
-it("finds a seeded user", () =>
+it("finds a seeded project", () =>
   postgres.withDatabase(async (db) => {
-    await db.run(seedUsers({ email: "ada@example.com", name: "Ada" }))
-    const user = await db.run(UserQueries.findUserById(1))
-    expect(user.email).toBe("ada@example.com")
+    await db.run(seedProjects({ name: "Apollo", description: "To the Moon" }))
+    const project = await db.run(ProjectQueries.findProjectById(1))
+    expect(project.name).toBe("Apollo")
   }))
 ```

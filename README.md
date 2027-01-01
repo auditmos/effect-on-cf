@@ -4,7 +4,7 @@
 
 A full-stack TypeScript monorepo built on [Effect](https://effect.website) v4 and
 Cloudflare Workers. One set of schemas and contracts powers a REST API, a React
-app talking to its Worker over RPC, a CLI, an MCP server, and schema-validated AI
+app with login, users and access groups talking to its Worker over RPC, a CLI, an MCP server, and schema-validated AI
 operations. It's meant as a reference setup for new Effect projects, for people
 and coding agents alike.
 
@@ -27,8 +27,10 @@ and coding agents alike.
 2. `pnpm install`
 3. `pnpm run init-project` names the project and its Workers and, if you give it a
    domain, sets the custom domains. You can run it again.
-4. Start the database and the apps: see [Local development](#local-development).
-5. Before a deploy, set the Hyperdrive IDs: see [Deployment](#deployment).
+4. Start the database, create the first admin and start the apps: see
+   [Local development](#local-development).
+5. Say what users can be given access to: see [Login and access](#login-and-access).
+6. Before a deploy, set the Hyperdrive IDs and the secret: see [Deployment](#deployment).
 
 ## Quick start
 
@@ -64,9 +66,9 @@ pnpm exec bun apps/cli/src/index.ts --help # CLI
 │  └────────────┘  └──────────────────┘  └────────────┘  └──────────┘  │
 ├──────────────────────────────────────────────────────────────────────┤
 │                           Shared packages                            │
-│ ┌────────┐ ┌───────────┐ ┌────────┐ ┌────────────┐ ┌──────┐ ┌──────┐ │
-│ │ domain │ │ contracts │ │   db   │ │ cloudflare │ │  ai  │ │  ui  │ │
-│ └────────┘ └───────────┘ └────────┘ └────────────┘ └──────┘ └──────┘ │
+│ ┌────────┐┌───────────┐┌──────┐┌──────┐┌────────────┐┌──────┐┌──────┐│
+│ │ domain ││ contracts ││  db  ││ auth ││ cloudflare ││  ai  ││  ui  ││
+│ └────────┘└───────────┘└──────┘└──────┘└────────────┘└──────┘└──────┘│
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -78,6 +80,7 @@ generated from the same `WorkerApi` contract the API implements.
 @repo/domain      schemas and errors                       (no internal deps)
 @repo/contracts   HTTP and RPC definitions                 → domain
 @repo/db          Drizzle schema, Database tag, queries    → domain
+@repo/auth        Better Auth, accounts, links, API keys   → domain, db
 @repo/cloudflare  Effect Worker adapter, typed bindings    (standalone)
 @repo/ai          AI operations                            (standalone)
 @repo/ui          React controls and design tokens         (standalone)
@@ -91,11 +94,14 @@ apps/*            entry points, handlers, live layers      → the above
 REST API built with `effect/http-api` and served by `@repo/cloudflare`.
 
 - `GET /api/health`: health check
-- `GET /api/users`: list users
-- `GET /api/users/:id`: get a user by ID
-- `POST /api/users`: create a user
+- `GET /api/projects`: list projects
+- `GET /api/projects/:id`: get a project by ID
+- `POST /api/projects`: create a project
 - `GET /api/openapi.json`: OpenAPI document
 - `GET /api/docs`: interactive Scalar API reference
+
+The projects endpoints need an [API key](#login-and-access) in the header
+`Authorization: Bearer <key>`. Health and the documentation are public.
 
 `src/index.ts` is the whole entry point: it picks the live database layer and
 hands it to `makeWorker` in `src/runtime.ts`.
@@ -103,29 +109,30 @@ hands it to `makeWorker` in `src/runtime.ts`.
 ### `react-app`
 
 A React SPA (Vite, TanStack Router, Tailwind) and an Effect RPC Worker on one
-origin. The Worker serves the shared `UsersRpc` group at `/rpc`. Every other
-path is a static asset with SPA fallback. React calls the procedures through
+origin. The Worker serves the shared `PanelRpc` group at `/rpc` and sign-in at
+`/api/auth/*`. Every other path is a static asset with SPA fallback. React calls the procedures through
 the typed client and atoms in `src/atoms/`.
 
-Reusable controls and design tokens come from `@repo/ui` (`@repo/ui/button`,
-`@repo/ui/text-field`). The app loads the UI SDK stylesheet and the shared theme
+Reusable controls and design tokens come from `@repo/ui`, such as
+`@repo/ui/button`. The app loads the UI SDK stylesheet and the shared theme
 in `src/styles.css`.
 
 ### `mcp`
 
 A standalone MCP Worker (Streamable HTTP at `/mcp`) with schema-validated tools
-that call the API: `health`, plus `get_user` in local development. See the
+that call the API: `health`, and `get_project` with the caller's API key. See the
 [MCP guide](apps/mcp/README.md) for setup, deployment, and tests.
 
 ### `cli`
 
-A Bun CLI for API health and user management. Arguments are validated with the
+A Bun CLI for API health and projects. Arguments are validated with the
 domain schemas, and requests go through the shared HTTP contract.
 
 ```bash
 export API_URL=http://localhost:8787
-pnpm exec bun apps/cli/src/index.ts users list --json
-pnpm exec bun apps/cli/src/index.ts users create --email ada@example.com --name Ada
+export API_KEY=key_...   # an admin creates it in the panel, on Users
+pnpm exec bun apps/cli/src/index.ts projects list --json
+pnpm exec bun apps/cli/src/index.ts projects create --name Apollo --description "To the Moon"
 ```
 
 See the [CLI guide](apps/cli/README.md) for commands, exit codes, and tests.
@@ -140,8 +147,8 @@ Core schemas and errors (Effect Schema). Errors carry their HTTP status, so the
 API maps them automatically:
 
 ```typescript
-export class UserNotFoundError extends S.TaggedError<UserNotFoundError>()(
-  "UserNotFoundError",
+export class ProjectNotFoundError extends S.TaggedError<ProjectNotFoundError>()(
+  "ProjectNotFoundError",
   { id: S.Number, message: S.String },
   { httpApiStatus: 404 }
 ) {}
@@ -151,8 +158,9 @@ export class UserNotFoundError extends S.TaggedError<UserNotFoundError>()(
 
 The contract between clients and servers.
 
-- `@repo/contracts/api`: `WorkerApi` with `HealthGroup` and `UsersGroup` (served under `/api`), and `ApiOriginSchema` for client configuration
-- `@repo/contracts/rpc`: `UsersRpc` (`getUser`, `listUsers`, `createUser`)
+- `@repo/contracts/access`: `CurrentUser`, and the rule of who may do what, for both
+- `@repo/contracts/api`: `WorkerApi` with `HealthGroup` and `ProjectsGroup` (served under `/api`), the API key middleware, and `ApiOriginSchema` for client configuration
+- `@repo/contracts/rpc`: `PanelRpc`, made of `ProjectsRpc`, `AccountsRpc` and `PublicRpc`, and the session middleware
 
 ### `@repo/db`
 
@@ -161,14 +169,20 @@ factory, and reusable query programs written with the Effect SQL template tag
 and decoded with Effect Schema.
 
 ```typescript
-import { UserQueries } from "@repo/db/queries"
+import { ProjectQueries } from "@repo/db/queries"
 
 // The caller provides the Database service.
-const user = yield* UserQueries.findUserById(id)
+const project = yield* ProjectQueries.findProjectById(id)
 ```
 
 See the [DB package guide](packages/db/README.md) for adding queries, changing
 the schema, and testing against Postgres.
+
+### `@repo/auth`
+
+Sign-in with [Better Auth](https://better-auth.com) on the request's own database
+connection, the account operations an admin uses, API keys, and the `admin:create`
+command.
 
 ### `@repo/cloudflare`
 
@@ -192,6 +206,31 @@ and runs without credentials. See the [AI package guide](packages/ai/README.md).
 ### `@repo/ui`
 
 React controls, component CSS, and design tokens built on UI SDK.
+
+## Login and access
+
+Every project starts with a login. There is no public sign-up and no email: an
+admin adds each user and passes on a link that sets the password.
+
+1. `pnpm run admin:create --email you@example.com` creates the first admin and
+   prints a link. `DATABASE_URL` says in which database, and `--url` where the
+   panel is; a local database needs no `--url`. Open the link to set the password.
+2. On **Access groups** the admin makes a group and ticks what its users may do.
+3. On **Users** the admin adds a person by email, gives them a group and copies
+   their link. The link works once, for 72 hours.
+
+The admin can later change a role or group, block a user, or create a link for a new
+password. A user without a group can open nothing. If no admin can sign in, run
+`admin:create` with `--reset`.
+
+For a program, the admin opens **API keys** beside a user and creates a key. It is
+shown once. The program can do what that user can, and a change to the user's role or
+group, or a block, applies to their keys at once. The REST API, the CLI and MCP all
+take the same key.
+
+To put your own resource under this, add its permissions in
+`packages/domain/src/schemas/access.ts` and annotate its procedures and endpoints. The
+[project rules](.agents/skills/effect-on-cf/SKILL.md) have the steps.
 
 ## Worker lifecycle
 
@@ -219,6 +258,14 @@ docker compose up -d --wait
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/effect_worker pnpm run db:migrate
 ```
 
+Set the local cookie secret, create an admin and start the apps, from the root:
+
+```bash
+cp apps/react-app/.dev.vars.example apps/react-app/.dev.vars
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/effect_worker pnpm run admin:create --email ada@example.com
+pnpm run dev   # then open the link the command printed
+```
+
 `cf dev` connects the api and react-app Hyperdrive bindings to this database
 through `dev.connectionString` in their `cloudflare.config.ts`. To use another
 database, export an override whose suffix matches the binding name:
@@ -234,9 +281,16 @@ first deploy of one:
 
 1. Set its Hyperdrive ID in `cloudflare.config.ts` of api and react-app, and bind a
    domain with `pnpm run init-project`. The mcp Worker calls the API at that domain.
+   Turn caching off in both Hyperdrive configurations, or a revoked session or API key
+   can keep working for up to a minute.
 2. Sign in with `pnpm run --filter api exec cf auth login`, or set
    `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 3. Apply the migrations with that database's `DATABASE_URL`: `pnpm run db:migrate`.
+4. Write `BETTER_AUTH_SECRET=` and the output of `openssl rand -base64 32` to
+   `.dev.vars.staging` in `apps/react-app`, which Git ignores, and add
+   `--secrets-file .dev.vars.staging` to the first react-app deploy. Each environment
+   has its own secret.
+5. Create its first admin: `pnpm run admin:create` with that `DATABASE_URL` and `--url`.
 
 ```bash
 pnpm run deploy:staging:api
@@ -313,14 +367,15 @@ effect-on-cf/
 │   │       ├── handlers/     # Handler implementations
 │   │       └── services/     # Request-time service layers
 │   ├── react-app/
-│   │   ├── src/              # SPA: routes and atoms calling /rpc
-│   │   └── worker/           # Effect RPC server (UsersRpc) at /rpc
+│   │   ├── src/              # SPA: login, screens, and atoms calling /rpc
+│   │   └── worker/           # Effect RPC server at /rpc, sign-in at /api/auth
 │   ├── mcp/                  # MCP Worker: tools and generated API client
 │   └── cli/                  # Bun CLI: commands and generated API client
 ├── packages/
 │   ├── domain/               # Schemas and errors
 │   ├── contracts/            # api/ (HttpApi) and rpc/ (RpcGroup)
 │   ├── db/                   # Drizzle schema, migrations, connect, queries
+│   ├── auth/                 # Sign-in, accounts, links, API keys, admin:create
 │   ├── cloudflare/           # Worker adapter and binding wrappers
 │   ├── ai/                   # AI operations, examples, and evals
 │   └── ui/                   # React controls and design tokens
@@ -334,6 +389,7 @@ effect-on-cf/
 | Command | Description |
 | --- | --- |
 | `pnpm run init-project` | Name a new project and bind its domain |
+| `pnpm run admin:create` | Create the first admin and print their password link |
 | `pnpm run dev` | Start api and react-app |
 | `pnpm run build` | Build packages and apps |
 | `pnpm run lint` | Lint and check formatting (`lint:fix` to fix) |
@@ -365,6 +421,7 @@ real source: the installed `node_modules/effect` is the exact version in use.
 | CLI | `effect/cli`, `@effect/platform-bun` |
 | MCP and AI | `effect/ai`, `@effect/ai-openai` (evals) |
 | UI | React 19, Vite, TanStack Router, Tailwind, UI SDK, `@effect/atom-react` |
+| Login | Better Auth |
 | Database | PostgreSQL via `@effect/sql-pg` and Hyperdrive; Drizzle ORM `0.45.4` schema, Drizzle Kit `0.31.11` migrations |
 | Build and test | pnpm workspaces, TypeScript, Bun test |
 | Deployment | Cloudflare CLI (`cf`) |

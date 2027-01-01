@@ -8,6 +8,27 @@
       "when": 1779816782000,
       "tag": "0000_reflective_ultron",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798815745743,
+      "tag": "0001_drop_example_users",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798815747034,
+      "tag": "0002_accounts_and_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798819291201,
+      "tag": "0003_api_keys",
+      "breakpoints": true
     }
   ]
 }

@@ -7,4 +7,5 @@
  */
 export { WorkerApi } from "./api";
 export * from "./groups";
+export * from "./middleware";
 export { ApiOriginSchema } from "./origin";

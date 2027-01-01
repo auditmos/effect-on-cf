@@ -18,6 +18,9 @@ const shared = {
 /**
  * One complete configuration per environment, chosen with `--mode`. cf's API
  * commands load this file without a mode, so that means `dev` as well.
+ *
+ * The Hyperdrive configurations have caching turned off, or a revoked API key
+ * could keep working for up to a minute.
  */
 export default defineConfig(({ mode }) => {
 	switch (mode) {

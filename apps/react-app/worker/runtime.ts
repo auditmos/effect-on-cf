@@ -1,22 +1,36 @@
 import { Worker } from "@repo/cloudflare";
-import { UsersRpc } from "@repo/contracts/rpc";
+import { PanelRpc } from "@repo/contracts/rpc";
 import type { Database } from "@repo/db/database";
 import type { DatabaseConnectionError } from "@repo/domain";
 import { Effect, Layer } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
-import { makeUsersHandlers } from "./handlers/users";
+import { AuthRoutes, sameOrigin } from "./gateway";
+import { makeAccountsHandlers, makePublicHandlers } from "./handlers/accounts";
+import { makeProjectsHandlers } from "./handlers/projects";
+import type { Auth } from "./services/auth";
+import { SessionMiddlewareLive } from "./services/session";
 
 /** Initialize the router and RPC server once per isolate. */
-export const makeWorker = (database: Layer.Layer<Database, DatabaseConnectionError>) =>
+export const makeWorker = (
+	database: Layer.Layer<Database, DatabaseConnectionError>,
+	auth: Layer.Layer<Auth>,
+) =>
 	Worker.make(
 		HttpRouter.toHttpEffect(
-			RpcServer.layerHttp({ group: UsersRpc, path: "/rpc", protocol: "http" }).pipe(
+			Layer.mergeAll(
+				AuthRoutes,
+				RpcServer.layerHttp({ group: PanelRpc, path: "/rpc", protocol: "http" }),
+			).pipe(
 				Layer.provide([
-					makeUsersHandlers(database),
+					makePublicHandlers(database),
+					makeAccountsHandlers(database),
+					makeProjectsHandlers(database),
+					SessionMiddlewareLive,
 					RpcSerialization.layerJson,
 					HttpServer.layerServices,
 				]),
+				Layer.provide(auth),
 			),
-		).pipe(Effect.map((fetch) => ({ fetch }))),
+		).pipe(Effect.map((fetch) => ({ fetch: sameOrigin(fetch) }))),
 	);

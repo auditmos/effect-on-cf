@@ -90,7 +90,10 @@ async function main(): Promise<void> {
 Next steps:
 ${unbound ? "  - Run this again with a domain before you deploy mcp: its API_URL needs one\n" : ""}  - Local database: docker compose -f packages/db/docker-compose.yml up -d --wait
     then DATABASE_URL=postgres://postgres:postgres@localhost:5432/effect_worker pnpm run db:migrate
-  - Before a deploy: set the Hyperdrive IDs in the api and react-app cloudflare.config.ts
+  - Local sign-in: cp apps/react-app/.dev.vars.example apps/react-app/.dev.vars
+  - First admin: DATABASE_URL=<the same> pnpm run admin:create --email you@example.com, then open its link
+  - Before a deploy: set the Hyperdrive IDs in the api and react-app cloudflare.config.ts,
+    and give each environment its own BETTER_AUTH_SECRET
   - Start developing: pnpm run dev`);
 }
 

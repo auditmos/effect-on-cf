@@ -29,8 +29,6 @@ export default defineConfig(({ mode }) => {
 					name: `${projectName}-mcp-dev`,
 					env: {
 						API_URL: bindings.text<string>("http://127.0.0.1:8787"),
-						// Without caller authentication, user tools stay local.
-						LOCAL_USER_TOOLS: bindings.text<string>("false"),
 					},
 				},
 			};
@@ -42,8 +40,6 @@ export default defineConfig(({ mode }) => {
 					// domains: ["mcp-staging.YOUR_DOMAIN.COM"],
 					env: {
 						API_URL: bindings.text<string>("https://api-staging.YOUR_DOMAIN.COM"),
-						// Without caller authentication, user tools stay local.
-						LOCAL_USER_TOOLS: bindings.text<string>("false"),
 					},
 				},
 			};
@@ -55,8 +51,6 @@ export default defineConfig(({ mode }) => {
 					// domains: ["mcp.YOUR_DOMAIN.COM"],
 					env: {
 						API_URL: bindings.text<string>("https://api.YOUR_DOMAIN.COM"),
-						// Without caller authentication, user tools stay local.
-						LOCAL_USER_TOOLS: bindings.text<string>("false"),
 					},
 				},
 			};

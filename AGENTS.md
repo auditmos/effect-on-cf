@@ -33,6 +33,7 @@ exact version in use.
 ```bash
 # From the root
 pnpm run init-project     # Name a new project and bind its domain
+DATABASE_URL=postgres://... pnpm run admin:create --email ada@example.com   # First admin
 pnpm install              # Install dependencies and git hooks
 pnpm run dev              # api and react-app; also dev:api, dev:react-app, dev:mcp
 pnpm run build            # Build packages and apps in dependency order
@@ -83,6 +84,7 @@ This is a Cloudflare Workers monorepo using Effect-TS. Apps import the shared pa
 @repo/db         (Drizzle schema, query programs, Database tag)   ── depends on domain
 @repo/cloudflare (Effect Worker adapter and typed bindings)      ── standalone
 @repo/contracts  (HTTP/RPC API definitions)                       ── depends on domain
+@repo/auth       (Better Auth, accounts, password links, API keys) ── depends on domain, db
 apps/            (composition roots, handlers and live layers)   ── depend on the above
 ```
 
@@ -151,8 +153,10 @@ CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="postgres://postgres:po
 | Database migrations | `packages/db/migrations/` |
 | PostgreSQL integration tests and fixtures | `packages/db/test/` |
 | Reusable queries | `@repo/db/src/queries/` |
+| Roles and permissions | `packages/domain/src/schemas/access.ts` |
+| Account operations, sign-in, API keys | `packages/auth/src/` |
 | HTTP endpoint definitions | `@repo/contracts/src/api/groups/` |
-| RPC procedure definitions | `@repo/contracts/src/rpc/procedures/` |
+| RPC procedure definitions, each with its required access | `@repo/contracts/src/rpc/procedures/` |
 | REST handlers and services | `apps/api/src/{handlers,services}/` |
 | RPC handlers and services | `apps/react-app/worker/{handlers,services}/` |
 

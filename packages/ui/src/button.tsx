@@ -9,13 +9,21 @@ export type ButtonProps = Pick<
 	children: ReactNode;
 	className?: string;
 	busy?: boolean;
+	variant?: "primary" | "secondary" | "danger";
 };
 
-export function Button({ busy = false, disabled, className, ...props }: ButtonProps) {
+export function Button({
+	busy = false,
+	disabled,
+	className,
+	variant = "primary",
+	...props
+}: ButtonProps) {
 	return (
 		<SdkButton
 			{...props}
 			className={className ? `${styles.button} ${className}` : styles.button}
+			data-variant={variant}
 			disabled={disabled || busy}
 			focusableWhenDisabled={busy && !disabled}
 			aria-busy={busy || undefined}

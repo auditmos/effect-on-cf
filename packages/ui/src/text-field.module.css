@@ -31,6 +31,15 @@
     border-color: var(--repo-ui-danger);
   }
 
+  .input[readonly] {
+    background: var(--repo-ui-muted);
+  }
+
+  .description {
+    color: var(--repo-ui-muted-foreground);
+    font-size: 0.875rem;
+  }
+
   .error {
     color: var(--repo-ui-danger);
     font-size: 0.875rem;

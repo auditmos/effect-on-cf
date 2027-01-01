@@ -2,14 +2,17 @@
 
 From the workspace root, run `pnpm install` and start the [API](../../README.md#api).
 Set `API_URL` to the API origin. `--api-url` overrides it. The shared contract
-adds the `/api` prefix.
+adds the `/api` prefix. Set `API_KEY` to a key an admin created in the panel, on
+**Users**: the CLI can do what that user can. There is no flag for it, so it stays out
+of the shell history. `health` needs no key.
 
 ```sh
 export API_URL=http://localhost:8787
+export API_KEY=key_...
 pnpm exec bun apps/cli/src/index.ts health
-pnpm exec bun apps/cli/src/index.ts users list --json
-pnpm exec bun apps/cli/src/index.ts users get 42
-pnpm exec bun apps/cli/src/index.ts users create --email ada@example.com --name Ada
+pnpm exec bun apps/cli/src/index.ts projects list --json
+pnpm exec bun apps/cli/src/index.ts projects get 42
+pnpm exec bun apps/cli/src/index.ts projects create --name Apollo --description "To the Moon"
 ```
 
 `--help`, `--version`, and shell completions work offline. `--json` prints one
@@ -21,9 +24,9 @@ one request.
 | --- | --- |
 | 0 | Success |
 | 1 | Unexpected failure or incompatible response |
-| 2 | Invalid arguments or API configuration |
-| 3 | User not found |
-| 4 | API rejected the request |
+| 2 | Invalid arguments, or `API_URL` or `API_KEY` not set |
+| 3 | Project not found |
+| 4 | API rejected the request or the key |
 | 5 | API unavailable or request timed out |
 
 ## Add a command

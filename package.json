@@ -31,6 +31,7 @@
 		"db:generate": "pnpm run --filter @repo/db db:generate",
 		"db:check": "pnpm run --filter @repo/db db:check",
 		"db:migrate": "pnpm run --filter @repo/db db:migrate",
+		"admin:create": "pnpm run --filter @repo/auth admin:create",
 		"db:studio": "pnpm run --filter @repo/db db:studio",
 		"deps": "taze -r",
 		"deps:update": "taze -r -w --no-node-version",

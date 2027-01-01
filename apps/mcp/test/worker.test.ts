@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
-import { HealthResponseSchema, UserSchema } from "@repo/contracts/api";
+import { HealthResponseSchema, ProjectSchema } from "@repo/contracts/api";
 import { DateTime, Effect, Schema } from "effect";
 import { McpClient, McpProtocol } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
@@ -26,7 +26,8 @@ const waitForEndpoint = async (stdout: ReadableStream<Uint8Array>) => {
 
 test("serves tool discovery and concurrent calls through cf dev", async () => {
 	const createdAt = "2026-01-02T03:04:05.000Z";
-	const user = { id: 42, name: "Ada", email: "ada@example.test", createdAt };
+	const project = { id: 42, name: "Apollo", description: "To the Moon", createdAt };
+	const authorization = "Bearer key_caller";
 	const paths: string[] = [];
 	const api = Bun.serve({
 		hostname: "127.0.0.1",
@@ -35,7 +36,12 @@ test("serves tool discovery and concurrent calls through cf dev", async () => {
 			const pathname = new URL(request.url).pathname.replace(/\/$/, "");
 			paths.push(pathname);
 			if (pathname === "/api/health") return Response.json({ status: "ok", timestamp: createdAt });
-			if (pathname === "/api/users/42") return Response.json(user);
+			if (
+				pathname === "/api/projects/42" &&
+				request.headers.get("authorization") === authorization
+			) {
+				return Response.json(project);
+			}
 			return new Response(null, { status: 404 });
 		},
 	});
@@ -57,8 +63,6 @@ test("serves tool discovery and concurrent calls through cf dev", async () => {
 				"0",
 				"--var",
 				`API_URL:${api.url.origin}`,
-				"--var",
-				"LOCAL_USER_TOOLS:true",
 			],
 			{
 				cwd: app,
@@ -76,16 +80,16 @@ test("serves tool discovery and concurrent calls through cf dev", async () => {
 					const client = yield* McpClient.McpClient;
 					const tools = yield* client.listTools();
 					const health = tools.find(({ name }) => name === "health");
-					const getUser = tools.find(({ name }) => name === "get_user");
-					if (!health || !getUser)
-						return yield* Effect.die("Expected health and get_user in tool discovery");
-					const callUser = () =>
-						client.callTool({ tool: getUser, arguments: { id: 42 }, schema: UserSchema });
+					const getProject = tools.find(({ name }) => name === "get_project");
+					if (!health || !getProject)
+						return yield* Effect.die("Expected health and get_project in tool discovery");
+					const callProject = () =>
+						client.callTool({ tool: getProject, arguments: { id: 42 }, schema: ProjectSchema });
 					return yield* Effect.all(
 						[
 							client.callTool({ tool: health, schema: Schema.toCodecJson(HealthResponseSchema) }),
-							callUser(),
-							callUser(),
+							callProject(),
+							callProject(),
 						],
 						{ concurrency: 3 },
 					);
@@ -96,6 +100,7 @@ test("serves tool discovery and concurrent calls through cf dev", async () => {
 							name: "mcp-test",
 							version: "0.1.0",
 							protocol: McpProtocol.v2026_07_28,
+							headers: { authorization },
 						}),
 					),
 					Effect.provide(FetchHttpClient.layer),
@@ -106,10 +111,10 @@ test("serves tool discovery and concurrent calls through cf dev", async () => {
 			expect(status.status).toBe("ok");
 			expect(DateTime.formatIso(status.timestamp)).toBe(createdAt);
 			expect([first, second]).toEqual([
-				{ ...user, createdAt: new Date(createdAt) },
-				{ ...user, createdAt: new Date(createdAt) },
+				{ ...project, createdAt: new Date(createdAt) },
+				{ ...project, createdAt: new Date(createdAt) },
 			]);
-			expect(paths.sort()).toEqual(["/api/health", "/api/users/42", "/api/users/42"]);
+			expect(paths.sort()).toEqual(["/api/health", "/api/projects/42", "/api/projects/42"]);
 		} finally {
 			worker.kill();
 			await worker.exited;

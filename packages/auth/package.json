@@ -1,0 +1,27 @@
+{
+	"name": "@repo/auth",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"license": "MIT",
+	"description": "Accounts, sessions and password links on Better Auth",
+	"exports": {
+		".": "./src/index.ts",
+		"./api-keys": "./src/api-keys.ts"
+	},
+	"scripts": {
+		"types": "tsc --noEmit",
+		"test": "bun test",
+		"admin:create": "bun scripts/create-admin.ts"
+	},
+	"dependencies": {
+		"@repo/db": "workspace:*",
+		"@repo/domain": "workspace:*",
+		"better-auth": "catalog:",
+		"effect": "catalog:",
+		"kysely": "^0.29.10"
+	},
+	"devDependencies": {
+		"@effect/platform-bun": "catalog:"
+	}
+}

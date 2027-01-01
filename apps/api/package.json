@@ -14,6 +14,7 @@
 		"build": "cf build --mode dev"
 	},
 	"dependencies": {
+		"@repo/auth": "workspace:*",
 		"@repo/cloudflare": "workspace:*",
 		"@repo/contracts": "workspace:*",
 		"@repo/db": "workspace:*",

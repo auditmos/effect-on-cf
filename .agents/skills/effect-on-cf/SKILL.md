@@ -7,11 +7,11 @@ description: Rules for building projects from the effect-on-cf template. Use bef
 
 An agent that builds a project from the `effect-on-cf` template applies these rules without asking. A question to a person is justified only in the cases listed in section 1.
 
-The `users` example is the model for every new feature. The template has no login, roles, panel layout or seed. Build them according to section 7 and the ready-made code in [references/panel-skeleton.md](references/panel-skeleton.md).
+The `projects` example is the model for every new feature. Login, an admin, users, access groups and API keys are built; section 7 says how to use and extend them.
 
 ## 1. Before you ask
 
-1. **Z1. Look for the answer in this order:** this file, the existing `users` example in the repo, the source and examples in `node_modules/effect` (`src`, `ai-docs`), the Cloudflare documentation. The first answer wins.
+1. **Z1. Look for the answer in this order:** this file, the existing `projects` example in the repo, the source and examples in `node_modules/effect` (`src`, `ai-docs`), the Cloudflare documentation. The first answer wins.
 2. **Z2. Ask a person only about:** business meaning, the list of roles and their permissions, personal data, costs, deleting data, the public API contract and the domain name.
 3. **Z3. A missing domain, visual design or email provider does not block work.** Take the value from configuration, write down the assumption and carry on.
 4. **Z4. The choice between RPC and API is reversible.** The logic lives in packages, so moving it means a new handler. Choose according to section 4 and do not escalate.
@@ -23,6 +23,7 @@ The `users` example is the model for every new feature. The template has no logi
 | Types, validation, domain errors | `packages/domain` | One definition for all apps |
 | Tables, migrations, queries | `packages/db` | SQL only here, never in a handler |
 | Shape of input, output and errors | `packages/contracts/src/{api,rpc}` | No implementation |
+| Accounts, sign-in, password links, API keys | `packages/auth` | No HTTP routes here; the panel's Worker mounts them |
 | AI operations | `packages/ai/src/operations` | The entry point supplies the model |
 | Controls and tokens | `packages/ui` | Page layout belongs to the app |
 | Screens and atoms | `apps/react-app/src` | RPC client only, no database |
@@ -39,7 +40,7 @@ The order is fixed. Do not start with the screen.
 
 1. Schema and errors in `domain`, table and migration in `db`.
 2. Query in `db/src/queries` and a test against real Postgres.
-3. Contract: input, output, errors, allowed roles.
+3. Contract: input, output, errors, required access.
 4. Handler, and the group wired up in `runtime.ts`.
 5. Atom and screen, or a command, or an MCP tool.
 6. Test at the Worker boundary, then `build`, `types`, `test`.
@@ -63,74 +64,113 @@ The order is fixed. Do not start with the screen.
 
 1. **K1. Input, output and every expected error have a schema.** The handler does not validate again.
 2. **K2. An expected error is a type in the contract; an unexpected one ends in `Effect.orDie`.**
-3. **K3. Every API endpoint has an `OpenApi.Summary` annotation.** The documentation at `/api/docs` is generated from it. The `users` example does not have it yet; add it to new endpoints.
+3. **K3. Every API endpoint has an `OpenApi.Summary` annotation.** The documentation at `/api/docs` is generated from it. The `projects` example does not have it yet; add it to new endpoints.
 4. **K4. An RPC contract decodes data before the session is checked.** A signed-out caller therefore gets the validation message. Put nothing confidential in those messages.
 
 ## 6. Database and connections
 
 1. **B1. The router and handlers are created once per isolate, the database connection in every request.** A connection from one request must not be used in another.
 2. **B2. In the template every call in an RPC batch opens its own connection.** Do not move it into a module variable.
-3. **B3. The panel uses a Hyperdrive configuration with caching turned off.** By default `SELECT` results are cached for up to 60 s and a write does not invalidate them, so a list may come back stale after a record is added, and a revoked session may keep working. You cannot see this locally. Cloudflare recommends an uncached connection for login, permissions and reads right after a write. ([documentation](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/))
-4. **B4. Time columns are `timestamp with time zone`.** Do not copy the `timestamp` without a zone from the `users` table: on a database in a zone other than UTC the value comes back shifted.
+3. **B3. The panel and the API use a Hyperdrive configuration with caching turned off.** By default `SELECT` results are cached for up to 60 s and a write does not invalidate them, so a list may come back stale after a record is added, and a revoked session or API key may keep working. You cannot see this locally. Cloudflare recommends an uncached connection for login, permissions and reads right after a write. ([documentation](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/))
+4. **B4. Time columns are `timestamp with time zone`.** On a database in a zone other than UTC a `timestamp` without a zone comes back shifted.
 5. **B5. A schema change is always a generated migration:** `db:generate`, review the SQL, `db:check`, commit. `db:push` is not for shared databases.
 
-## 7. Panel skeleton
+## 7. Login, users and access
 
-It is built before the first feature with a screen, as separate infrastructure work, in this order: gateway and session, middleware with roles, `/login`, layout with navigation, seed, browser test. Login belongs to the web app, for MCP and the CLI too.
+All of it is built: an admin created from the command line, one-time password links, users, access groups, API keys, and a check on every procedure and endpoint. Extend it; do not build a second one.
 
-### Session
+| What | Where |
+| --- | --- |
+| Roles and permissions | `packages/domain/src/schemas/access.ts` |
+| Account operations, Better Auth, password links | `packages/auth/src` |
+| First admin | `packages/auth/scripts/create-admin.ts`, run with `pnpm run admin:create` |
+| `CurrentUser`, `RequiredAccess`, `allows` | `packages/contracts/src/access.ts` |
+| `SessionMiddleware` for RPC, `ApiKeyMiddleware` for REST | `packages/contracts/src/rpc/middleware/`, `packages/contracts/src/api/middleware/` |
+| API keys: making one, and finding its account | `packages/auth/src/api-keys.ts` |
+| API key check | `apps/api/src/services/api-keys.ts` |
+| Session check, `/api/auth/*`, `Origin` check | `apps/react-app/worker/{services,gateway.ts}` |
+| Menu, and the names of permissions | `apps/react-app/src/lib/access.ts` |
 
-1. **P1. The browser knows one address: the panel.** The SPA, `/rpc` and `/api/auth/*` are on the same host.
-2. **P2. New project: the panel's Worker handles `/api/auth/*`.** If login already lives in `apps/api`, the panel forwards `/api/*` through a service binding, `bindings.worker({ worker: ... })`, that names the api Worker of the same environment. For the browser the result is the same.
-3. **P3. The session cookie is for the panel's host only:** `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`, without `Domain`. A cookie for the parent domain reaches every subdomain and requires an earlier decision about the domain. Do not use it.
-4. **P4. The domain does not block the skeleton.** The code uses relative paths, and the address is only a configuration value.
-5. **P5. Every new Worker path goes into `runWorkerFirst`.** Without the `/api/*` entry, a GET request returns the SPA page with status 200, and a POST returns 405.
-6. **P6. The Worker rejects `/rpc` with a foreign or empty `Origin` header.** The RPC server does not check the content type. Without this check a `text/plain` request from another site reaches the database.
+### How accounts work
 
-### A role on every procedure
+- `pnpm run admin:create --email a@b.co --url https://app.example.com` writes to the database in `DATABASE_URL` and prints a link. Without `--url` it works only on a local database. For an account that has a password it needs `--reset`: the way back when no admin can sign in.
+- An admin adds a user on `/users` and passes the link on. The template sends no email. The link sets the password, once. An invitation lasts 72 hours, a new password 1 hour, and a new link cancels the earlier one.
+- A new link for an account with a password ends that password and its sessions at once. Blocking ends the sessions too. Nobody can block, demote or reset their own account, so an admin always remains.
+- A session lasts 7 days from signing in. There is no public sign-up and no "forgot password" form: an admin issues the link.
+- Password guesses are limited per address, to 3 in 10 seconds. The count is in the isolate's memory, so it slows an attack down and does not stop one from many places. A project that needs more adds a Cloudflare rate limiting rule on `/api/auth/*`.
 
-7. **P7. One RPC middleware checks the session and role, not the handler.** It provides `CurrentUser` or returns `Unauthorized` or `Forbidden` before the handler's database connection opens.
-8. **P8. The allowed roles are an annotation on the procedure in the contract.** No annotation means no access for anyone.
+### How API keys work
+
+- An admin creates a key for a user on `/users`, under **API keys**. It is shown once: the database keeps its SHA-256 and last four characters. A user has at most 5 working keys.
+- A key is a random string with nothing in it. It acts as its user, whose role and group are read on every request. A new group or a block holds for the user's keys from the next request; unblocking brings them back.
+- A new password link does not end the keys. To stop a program, revoke its key; to stop everything, block the user.
+- A program of its own gets a user of its own: add one, give it a group, create its key, and do not pass on the password link.
+- The key travels only in `Authorization: Bearer`. The CLI takes it from `API_KEY`. MCP has no key: it passes on the one its caller sent.
+
+### How access works
+
+An admin may do everything. A user may do what the permissions of their one access group allow; without a group, nothing. Admins make the groups on `/groups`.
+
+To add a resource, for example `invoices`:
+
+1. Add `"invoices:read"` and `"invoices:write"` to `PermissionSchema`. No migration is needed. A stored value never changes its name; one you remove grants nothing.
+2. Name both in `PERMISSION_LABELS`. The app does not compile until you do.
+3. Annotate every procedure, and put `.middleware(SessionMiddleware)` last on the group:
 
 ```ts
-export const createUser = Rpc.make("createUser", { payload, success, error })
-	.annotate(AllowedRoles, ["admin"]);
+export const listInvoices = Rpc.make("listInvoices", { success, error })
+	.annotate(RequiredAccess, "invoices:read"); // or "signed-in", or "admin"
 
-export const UsersRpc = RpcGroup.make(getUser, listUsers, createUser)
+export const InvoicesRpc = RpcGroup.make(listInvoices, createInvoice)
 	.middleware(SessionMiddleware); // always last
 ```
 
-9. **P9. `.middleware(...)` stands at the end of the group.** A procedure added after it is unprotected, and the compiler says nothing. That is why the test walks `UsersRpc.requests` and requires the middleware and at least one role.
-10. **P10. Read identity only from the session cookie.** A client can add any header in the body of an RPC call, so `x-user-id` proves nothing.
-11. **P11. The role answers "is it allowed", the query answers "whose data".** The filter by owner or organisation is a condition in SQL and comes from `CurrentUser`, never from the input.
+4. Merge the group into `PanelRpc`, and its handlers into `apps/react-app/worker/runtime.ts`.
+5. Add the screen under `apps/react-app/src/routes/_panel/` and a row in `SCREENS`.
+6. If programs need it too, annotate its REST endpoints the same way and put `.middleware(ApiKeyMiddleware)` after the last one, as in `packages/contracts/src/api/groups/projects.ts`.
 
-### Login screen and layout
+If a project needs another model, such as a role per organisation, change `allows` in `packages/contracts/src/access.ts` and `findAccess` in `packages/db/src/queries/accounts.ts`. The panel, its menu and the API all follow them.
 
-12. **P12. The skeleton contains what every feature needs to reach its own screen:** `/login`, sign-out, a parent route with navigation, and the loading, error and no-permission states.
-13. **P13. An acceptance criterion belongs to a feature; the code may come earlier.** The skeleton delivers a working happy path for login. The "login" feature signs off the criteria and adds the rest, such as an expired code or an attempt limit.
+### Rules
+
+1. **P1. The browser knows one address: the panel.** The SPA, `/rpc` and `/api/auth/*` are on the same host, and the code uses relative paths.
+2. **P2. The panel's Worker handles `/api/auth/*`.** Login belongs to the web app, for MCP and the CLI too.
+3. **P3. The session cookie is for the panel's host only:** `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`, without `Domain`. A cookie for the parent domain reaches every subdomain. Do not use it. Local HTTP uses a plain name, because a browser refuses `__Host-` there.
+4. **P4. `BETTER_AUTH_SECRET` is a secret of each environment.** The local one is in `apps/react-app/.dev.vars`, copied from the example beside it. Changing it signs everybody out.
+5. **P5. Every new Worker path goes into `runWorkerFirst`.** Without the entry, a GET request returns the SPA page with status 200, and a POST returns 405.
+6. **P6. The Worker rejects `/rpc` with a foreign or empty `Origin` header.** The RPC server does not check the content type. Without this check a `text/plain` request from another site reaches the database.
+7. **P7. One RPC middleware checks the session and the access, not the handler.** It provides `CurrentUser`, or fails with `Unauthorized` or `Forbidden` before the handler's database connection opens.
+8. **P8. A procedure or endpoint without `RequiredAccess` is closed to everybody,** admins included.
+9. **P9. `.middleware(...)` stands at the end of the group.** A procedure added after it is unprotected, and the compiler says nothing. `apps/react-app/test/access.test.ts` walks `PanelRpc.requests` and fails. Only `PublicRpc` is exempt, by name. `apps/api/test/worker.test.ts` does the same for REST, where only `health` is exempt.
+10. **P10. Read identity only from the session cookie, or in the API from the key.** A client can add any header in the body of an RPC call, so `x-user-id` proves nothing.
+11. **P11. The permission answers "is it allowed", the query answers "whose data".** The filter by owner or organisation is a condition in SQL and comes from `CurrentUser`, never from the input.
+12. **P12. A change to an account is a function in `packages/auth/src/accounts.ts`,** in one transaction. Better Auth keeps signing in, signing out and the password itself.
+13. **P13. An API key never opens account management.** Users, groups and keys have procedures in the panel only. Add no REST endpoint for them, or a leaked admin key could make accounts.
 14. **P14. Hiding a button or a route is convenience, not protection.** The server always decides.
 
 ### Data for browser tests
 
-15. **P15. The `db:seed` script clears and fills the database the same way every time:** fixed identifiers, dates and one user per role. It runs only on `localhost`.
+Not built. [references/browser-test-data.md](references/browser-test-data.md) has a seed script to start from.
+
+15. **P15. The `db:seed` script clears and fills the database the same way every time,** with one user per role. It runs only on `localhost`.
 16. **P16. The data is invented, in the `example.com` domain.** The seed uses the same functions as the query tests.
-17. **P17. The browser test signs in through the real path.** A test layer for sending email captures the one-time code. No back door in production code.
+17. **P17. The browser test signs in through the real path:** it opens the link the seed printed and sets a password. No back door in production code.
 
 ## 8. React and atoms
 
 1. **R1. Effect Atom by default, not TanStack Query.** A promise loses the error type; an atom keeps it all the way to the screen.
-2. **R2. One RPC client per group, at module level.**
+2. **R2. One RPC client, `PanelClient`, at module level.** Every group is merged into `PanelRpc`.
 3. **R3. A write and a read of the same list share `reactivityKeys`.** The list then refreshes by itself.
 4. **R4. A screen handles three states:** loading, success, and an error recognised by `_tag`. The previous data stays during a refresh.
-5. **R5. `Unauthorized` leads to `/login` in one place,** not in every component.
+5. **R5. `Unauthorized` leads to `/login` in one place,** `apps/react-app/src/atoms/rpc.ts`, not in every component. Signing in and out loads the page anew, so no atom keeps another account's data.
 
 ## 9. Public API, CLI and MCP
 
-1. **H1. API authentication is middleware in the contract,** with an `x-api-key` key and a CLI token, both providing the same `CurrentUser`.
+1. **H1. API authentication is `ApiKeyMiddleware` in the contract.** It gives the same `CurrentUser` as a session, before the request is decoded. A generated client does not compile until it supplies a key, with `HttpApiMiddleware.layerClient`.
 2. **H2. The HTTP client is created from the contract** (`HttpApiClient.make(WorkerApi)`). Do not write `fetch` by hand.
 3. **H3. CLI: a schema on every flag, `--json`, fixed exit codes, a 10 s limit, retries for reads only.**
 4. **H4. An MCP tool has a description of when to use it, and a schema for input, output and error.**
-5. **H5. A remote MCP without login exposes only `health`.** User data comes only after OAuth.
+5. **H5. An MCP tool acts as its caller.** The Worker passes the caller's API key to the API and keeps none itself, because its own key would give every caller the same access. Anyone can list the tools. An MCP client that cannot send a header needs OAuth, which is not built.
 
 ## 10. AI operations
 
@@ -144,9 +184,10 @@ export const UsersRpc = RpcGroup.make(getUser, listUsers, createUser)
 | --- | --- | --- |
 | Queries | Result, missing record, duplicate, field too long | `packages/db/test/integration` |
 | Worker | A bad shape does not open the database, the connection closes | `apps/react-app/test/worker.test.ts` |
-| Access | No session, wrong role, right role, whole batch, every procedure has a role | `references/panel-skeleton.md` |
-| Atoms | A successful write refreshes the list, a failed one keeps the data | `apps/react-app/test/users-atoms.test.ts` |
-| Browser | Login and one path per feature | None, add it with the skeleton |
+| Access | No session or key, missing permission, right permission, whole batch, every procedure has a rule | `apps/react-app/test/access.test.ts`, `apps/api/test/worker.test.ts` |
+| Accounts | Link, password, session, block, reset, API key, on real Postgres | `packages/auth/test` |
+| Atoms | A successful write refreshes the list, a failed one keeps the data | `apps/react-app/test/projects-atoms.test.ts` |
+| Browser | Login and one path per feature | None; start from `references/browser-test-data.md` |
 
 1. **T1. Query tests run against real Postgres, each on its own database.** Do not replace it with a fake.
 2. **T2. A feature is done when these pass in order:** `pnpm run lint`, `pnpm run build`, `pnpm run types`, `pnpm run db:check`, `pnpm test`, `pnpm run knip`. In a fresh clone `types` before `build` reports an error, because the route tree has not been generated yet.
@@ -167,10 +208,11 @@ export const UsersRpc = RpcGroup.make(getUser, listUsers, createUser)
 
 | Question | Answer | Rules |
 | --- | --- | --- |
-| How does the panel check a session created by `apps/api`? | One host, `/api/*` through a service binding, the session checked in RPC middleware on the same database | P1, P2, P7 |
-| Should I wait for a decision about the domain? | No, the domain is a configuration value | P3, P4 |
-| How do I enforce a role on every procedure? | An annotation in the contract, no access by default, a test of the whole group | P7, P8, P9 |
-| Login screen in the skeleton or in a separate feature? | The code in the skeleton, the feature signs off the criteria | P12, P13 |
+| How do I give a user access to a new resource? | A permission, an annotation on its procedures, a tick in an access group | section 7 |
+| How does a program get access? | A user, a group and an API key from `/users` | section 7 |
+| How does the first admin get in? | `pnpm run admin:create`, then the link it prints | section 7 |
+| Should I wait for a decision about the domain? | No, the code uses relative paths | P1, P3 |
+| How do I enforce access on every procedure? | An annotation in the contract, no access by default, a test of the whole group | P7, P8, P9 |
 | Where does data for browser tests come from? | `db:seed` and signing in through the real path | P15, P16, P17 |
 | RPC or API? | Our own screen: RPC. Anyone outside the repo: API | section 4 |
 | Where do I put a long task? | A separate Worker with Durable Objects, the screen polls for progress | section 4 |

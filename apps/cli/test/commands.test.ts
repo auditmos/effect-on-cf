@@ -6,9 +6,10 @@ import { TestClock, TestConsole } from "effect/testing";
 import { runCli } from "../src/program";
 
 const origin = "http://api.test";
+const key = "key_test-secret";
 const timestamp = "2026-01-02T03:04:05.000Z";
-const payload = { email: "ada@example.com", name: "Ada" };
-const user = { ...payload, id: 42, createdAt: timestamp };
+const payload = { name: "Apollo", description: "To the Moon" };
+const project = { ...payload, id: 42, createdAt: timestamp };
 
 const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const jsonOutput = (lines: ReadonlyArray<unknown>) => {
@@ -52,18 +53,15 @@ const commandResult = (
 const invoke = (...args: Parameters<typeof commandResult>) =>
 	Effect.runPromise(commandResult(...args));
 
-it("validates create flags and user IDs before making a request", async () => {
-	const env = { API_URL: origin };
-	const invalidEmail = await invoke(
-		["users", "create", "--email", "bad", "--name", "Ada", "--json"],
-		{ env },
-	);
-	expect(invalidEmail.code).toBe(2);
-	expect(invalidEmail.stdout).toEqual([]);
-	expect(invalidEmail.stderr.join("\n")).toContain("Invalid email format");
-	expect(invalidEmail.requests).toEqual([]);
+it("validates create flags and project IDs before making a request", async () => {
+	const env = { API_URL: origin, API_KEY: key };
+	const invalidName = await invoke(["projects", "create", "--name", "", "--json"], { env });
+	expect(invalidName.code).toBe(2);
+	expect(invalidName.stdout).toEqual([]);
+	expect(invalidName.stderr.join("\n")).toContain("Name is required");
+	expect(invalidName.requests).toEqual([]);
 
-	const invalidId = await invoke(["users", "get", "2147483648"], { env });
+	const invalidId = await invoke(["projects", "get", "2147483648"], { env });
 	expect(invalidId.code).toBe(2);
 	expect(invalidId.requests).toEqual([]);
 });
@@ -99,33 +97,34 @@ it("requires a valid API origin for requests and gives the flag precedence", asy
 });
 
 it("encodes create and get requests and prints replies through their contract schemas", async () => {
-	const env = { API_URL: origin };
+	const env = { API_URL: origin, API_KEY: key };
 	const created = await invoke(
-		["users", "create", "--name", payload.name, "--email", payload.email, "--json"],
+		["projects", "create", "--name", payload.name, "--description", payload.description, "--json"],
 		{
 			env,
-			respond: () => Response.json(user),
+			respond: () => Response.json(project),
 		},
 	);
 	const [createRequest] = created.requests;
 	expect(created.code).toBe(0);
 	expect(createRequest?.method).toBe("POST");
-	expect(createRequest?.url).toBe(`${origin}/api/users`);
+	expect(createRequest?.url).toBe(`${origin}/api/projects`);
+	expect(createRequest?.headers.get("authorization")).toBe(`Bearer ${key}`);
 	expect(await createRequest?.json()).toEqual(payload);
-	expect(jsonOutput(created.stdout)).toEqual(user);
+	expect(jsonOutput(created.stdout)).toEqual(project);
 	expect(created.stderr).toEqual([]);
 
-	const found = await invoke(["users", "get", "42", "--json"], {
+	const found = await invoke(["projects", "get", "42", "--json"], {
 		env,
-		respond: () => Response.json(user),
+		respond: () => Response.json(project),
 	});
 	expect(found.code).toBe(0);
-	expect(found.requests.map(({ url }) => url)).toEqual([`${origin}/api/users/42`]);
-	expect(jsonOutput(found.stdout)).toEqual(user);
+	expect(found.requests.map(({ url }) => url)).toEqual([`${origin}/api/projects/42`]);
+	expect(jsonOutput(found.stdout)).toEqual(project);
 });
 
 it("retries transient reads and sends a create once even when the API is unavailable", async () => {
-	const env = { API_URL: origin };
+	const env = { API_URL: origin, API_KEY: key };
 	const unavailable = () =>
 		Response.json(
 			{
@@ -134,17 +133,17 @@ it("retries transient reads and sends a create once even when the API is unavail
 			},
 			{ status: 503 },
 		);
-	const listed = await invoke(["users", "list", "--json"], {
+	const listed = await invoke(["projects", "list", "--json"], {
 		env,
 		respond: (_, attempt) =>
-			attempt === 1 ? unavailable() : Response.json({ users: [user], total: 1 }),
+			attempt === 1 ? unavailable() : Response.json({ projects: [project], total: 1 }),
 	});
 	expect(listed.code).toBe(0);
 	expect(listed.requests.map(({ method }) => method)).toEqual(["GET", "GET"]);
-	expect(jsonOutput(listed.stdout)).toEqual({ users: [user], total: 1 });
+	expect(jsonOutput(listed.stdout)).toEqual({ projects: [project], total: 1 });
 
 	const created = await invoke(
-		["users", "create", "--name", payload.name, "--email", payload.email, "--json"],
+		["projects", "create", "--name", payload.name, "--description", payload.description, "--json"],
 		{
 			env,
 			respond: unavailable,
@@ -160,7 +159,7 @@ it("aborts a request at the command deadline", async () => {
 	const result = await Effect.runPromise(
 		Effect.gen(function* () {
 			const command = yield* commandResult(["health", "--json"], {
-				env: { API_URL: origin },
+				env: { API_URL: origin, API_KEY: key },
 				respond: (request) =>
 					new Promise<Response>((_resolve, reject) => {
 						request.signal.addEventListener("abort", () => reject(request.signal.reason), {
@@ -180,12 +179,12 @@ it("aborts a request at the command deadline", async () => {
 });
 
 it("reports declared failures on stderr with stable exit codes", async () => {
-	const env = { API_URL: origin };
-	const missing = await invoke(["users", "get", "42", "--json"], {
+	const env = { API_URL: origin, API_KEY: key };
+	const missing = await invoke(["projects", "get", "42", "--json"], {
 		env,
 		respond: () =>
 			Response.json(
-				{ _tag: "UserNotFoundError", id: 42, message: "User not found: 42" },
+				{ _tag: "ProjectNotFoundError", id: 42, message: "Project not found: 42" },
 				{
 					status: 404,
 				},
@@ -194,13 +193,14 @@ it("reports declared failures on stderr with stable exit codes", async () => {
 	expect(missing.code).toBe(3);
 	expect(missing.requests).toHaveLength(1);
 	expect(missing.stdout).toEqual([]);
-	expect(missing.stderr).toEqual(["User not found."]);
+	expect(missing.stderr).toEqual(["Project not found."]);
 
 	const rejected = await invoke(
-		["users", "create", "--name", payload.name, "--email", payload.email],
+		["projects", "create", "--name", payload.name, "--description", payload.description],
 		{
 			env,
-			respond: () => Response.json({ _tag: "UserCreationError", ...payload }, { status: 400 }),
+			respond: () =>
+				Response.json({ _tag: "ProjectCreationError", name: payload.name }, { status: 400 }),
 		},
 	);
 	expect(rejected.code).toBe(4);
@@ -209,8 +209,8 @@ it("reports declared failures on stderr with stable exit codes", async () => {
 });
 
 it("reports a problem response from API middleware through the same error path", async () => {
-	const result = await invoke(["users", "list", "--json"], {
-		env: { API_URL: origin },
+	const result = await invoke(["projects", "list", "--json"], {
+		env: { API_URL: origin, API_KEY: key },
 		respond: () =>
 			Response.json(
 				{ type: "about:blank", status: 500, title: "Internal Server Error" },
@@ -227,11 +227,44 @@ it("reports a problem response from API middleware through the same error path",
 });
 
 it("rejects an incompatible response before writing JSON", async () => {
-	const result = await invoke(["users", "get", "42", "--json"], {
-		env: { API_URL: origin },
-		respond: () => Response.json({ ...user, createdAt: "invalid" }),
+	const result = await invoke(["projects", "get", "42", "--json"], {
+		env: { API_URL: origin, API_KEY: key },
+		respond: () => Response.json({ ...project, createdAt: "invalid" }),
 	});
 	expect(result.code).toBe(1);
 	expect(result.stdout).toEqual([]);
 	expect(result.stderr).toEqual(["The API response did not match the contract."]);
+});
+
+it("needs an API key for projects and sends none to health", async () => {
+	for (const env of [{ API_URL: origin }, { API_URL: origin, API_KEY: "" }]) {
+		const missing = await invoke(["projects", "list", "--json"], { env });
+		expect(missing.code).toBe(2);
+		expect(missing.stdout).toEqual([]);
+		expect(missing.stderr.join("\n")).toContain("API_KEY");
+		expect(missing.requests).toEqual([]);
+	}
+	const health = await invoke(["health"], {
+		env: { API_URL: origin, API_KEY: key },
+		respond: () => Response.json({ status: "ok", timestamp }),
+	});
+	expect(health.code).toBe(0);
+	expect(health.requests.map(({ headers }) => headers.has("authorization"))).toEqual([false]);
+});
+
+it("says whether a key does not work or may not do this, without printing it", async () => {
+	for (const [tag, status, message] of [
+		["Unauthorized", 401, "does not work"],
+		["Forbidden", 403, "may not do that"],
+	] as const) {
+		const result = await invoke(["projects", "list", "--json"], {
+			env: { API_URL: origin, API_KEY: key },
+			respond: () => Response.json({ _tag: tag }, { status }),
+		});
+		expect(result.code).toBe(4);
+		expect(result.requests).toHaveLength(1);
+		expect(result.stdout).toEqual([]);
+		expect(result.stderr.join("\n")).toContain(message);
+		expect(result.stderr.join("\n")).not.toContain(key);
+	}
 });

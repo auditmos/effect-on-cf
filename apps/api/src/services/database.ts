@@ -7,7 +7,7 @@ import { Effect, Layer } from "effect";
 
 const { hyperdrive } = makeCloudflare<Env>(() => env);
 
-/** The users group builds this layer in the request, where Hyperdrive can connect. */
+/** The projects group builds this layer in the request, where Hyperdrive can connect. */
 export const DatabaseLive = Layer.effect(
 	Database,
 	Effect.gen(function* () {

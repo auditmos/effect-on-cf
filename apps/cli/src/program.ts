@@ -3,12 +3,12 @@ import { Command } from "effect/cli";
 import { FetchHttpClient } from "effect/http";
 import { version } from "../package.json";
 import { health } from "./commands/health";
+import { projects } from "./commands/projects";
 import { root } from "./commands/root";
-import { users } from "./commands/users";
 import { reportFailure } from "./errors";
 import { cliPresenter } from "./output";
 
-const command = root.pipe(Command.withSubcommands([health, users]));
+const command = root.pipe(Command.withSubcommands([health, projects]));
 const diagnosticLogs = Logger.layer([Logger.withConsoleError(Logger.formatSimple)]);
 
 export const runCli = (args?: ReadonlyArray<string>) =>

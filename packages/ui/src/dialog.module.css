@@ -1,0 +1,11 @@
+@layer components {
+  .title {
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+
+  .description {
+    color: var(--repo-ui-muted-foreground);
+    font-size: 0.875rem;
+  }
+}

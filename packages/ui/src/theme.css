@@ -11,6 +11,8 @@
   --repo-ui-on-primary: light-dark(#fff, #092b2b);
   --repo-ui-focus: light-dark(#08767e, #72e6df);
   --repo-ui-danger: light-dark(#a1273d, #ff9bab);
+  --repo-ui-danger-hover: light-dark(#7f1e30, #ffb9c4);
+  --repo-ui-on-danger: light-dark(#fff, #3d0a14);
   --repo-ui-control-radius: 0.5rem;
   --repo-ui-surface-radius: 0.75rem;
 

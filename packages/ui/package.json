@@ -4,6 +4,9 @@
 	"type": "module",
 	"exports": {
 		"./button": "./src/button.tsx",
+		"./checkbox-field": "./src/checkbox-field.tsx",
+		"./dialog": "./src/dialog.tsx",
+		"./select-field": "./src/select-field.tsx",
 		"./text-field": "./src/text-field.tsx",
 		"./theme.css": "./src/theme.css"
 	},

@@ -13,7 +13,7 @@ pnpm run build
 
 ## Code Style
 
-- Use TypeScript and follow the existing patterns; the `users` example is the model for a new feature
+- Use TypeScript and follow the existing patterns; the `projects` example is the model for a new feature
 - `pnpm lint:fix` formats and fixes what Biome can
 
 ## Working with coding agents

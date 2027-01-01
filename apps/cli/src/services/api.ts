@@ -1,7 +1,7 @@
-import { ApiOriginSchema, WorkerApi } from "@repo/contracts/api";
+import { ApiKeyMiddleware, ApiKeyMissing, ApiOriginSchema, WorkerApi } from "@repo/contracts/api";
 import { Config, Effect, Option, Schema } from "effect";
-import { HttpClient, type HttpClientRequest } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
+import { HttpClient, HttpClientRequest } from "effect/http";
+import { HttpApiClient, HttpApiMiddleware } from "effect/http-api";
 import { CliFailure } from "../errors";
 
 const resolveOrigin = (flag: Option.Option<string>) => {
@@ -20,6 +20,17 @@ const resolveOrigin = (flag: Option.Option<string>) => {
 		),
 	);
 };
+
+/** From the environment alone: a flag would leave the key in the shell history. */
+const KeyFromConfig = HttpApiMiddleware.layerClient(
+	ApiKeyMiddleware,
+	Effect.fn(function* ({ next, request }) {
+		const key = yield* Config.schema(Schema.Redacted(Schema.NonEmptyString), "API_KEY").pipe(
+			Effect.mapError(() => new ApiKeyMissing()),
+		);
+		return yield* next(HttpClientRequest.bearerToken(request, key));
+	}),
+);
 
 const withReadRetries = (client: HttpClient.HttpClient) => {
 	const reads = client.pipe(HttpClient.retryTransient({ times: 1 }));
@@ -41,7 +52,7 @@ export const requestApi = <A, E>(
 		const client = yield* HttpApiClient.make(WorkerApi, {
 			baseUrl,
 			transformClient: withReadRetries,
-		});
+		}).pipe(Effect.provide(KeyFromConfig));
 		// Bound retries and response decoding with one deadline for the command.
 		return yield* request(client).pipe(Effect.timeout("10 seconds"));
 	});
