@@ -66,9 +66,12 @@ fixed port or a fixed wait.
 Commits follow Conventional Commits. A push to `main` runs
 `.github/workflows/release.yml`: the CI checks, then semantic-release, which cuts a
 release for `feat:`, `fix:`, `perf:`, `revert:` and `refactor:` and none for other
-types. A job of those checks skips its steps when it passed on the same Git tree in the
-pull request just merged: `scripts/tested-tree.ts` decides, and any doubt means they
-run. A new step in `.github/workflows/ci.yml` needs the same `if:` as the others. The hooks run `lint:ci` before a commit, and `types` and `knip` before a push.
+types. Its job `Plan` runs `scripts/tested-tree.ts`, which skips the checks when the CI
+of the pull request just merged passed on the same Git tree. Any doubt means they run.
+`.github/workflows/ci.yml` never skips a check by event: it names the tree it tested in
+its step `Tested tree <sha>`. The script, its test and `release.yml` are the same in all
+five templates (here the test imports `bun:test`): change one, change the others.
+The hooks run `lint:ci` before a commit, and `types` and `knip` before a push.
 
 ## Documentation
 
