@@ -313,7 +313,9 @@ in its step `Tested tree <sha>`. For a pull request that is the merge of its bra
 
 - The pushed commit is the merge of one pull request from this repository.
 - A green CI run of that pull request tested exactly the tree that is now on `main`.
-- No CI run on the same head failed or is still going.
+- No CI run on its last commit failed, was cancelled or is still going.
+- Those runs can be no other pull request's: its base never changed, and no other branch
+  or pull request had the same last commit.
 
 Otherwise, and when GitHub's API does not answer, every check runs. A branch behind
 `main` is fine, as long as `main` did not move after the pull request's last CI run. If
